@@ -11,7 +11,7 @@ On a Mac, you can double-click `index.html`. To open it on a phone:
 3. Open the address shown for the phone, for example `http://192.168.1.10:8765`, in the phone's browser. On the Mac, use `http://localhost:8765`.
 4. Stop the server with Ctrl+C when finished. Use only a trusted network: others on the network can open the app and see files in the app folder. Do not put private files in that folder.
 
-The phone and Mac each have their own songbook, and different browsers and addresses have separate storage. The app does not sync automatically. Use **Export backup** on one device and **Import backup** on the other. Import replaces existing songs and setlists after confirmation. Back up regularly; browser data can be removed by the user or browser. A backup can be stored privately in, for example, iCloud Drive, but it does not update automatically.
+The phone and Mac each have their own songbook, and different browsers and addresses have separate storage. The app does not sync automatically. Use **Export backup** on one device and **Import backup** on the other. The exported filename includes the device's local date and time, for example `sing-together-songbook_2026-12-12_12-41-44.json`. Import replaces existing songs and setlists after confirmation. Back up regularly; browser data can be removed by the user or browser. A backup can be stored privately in, for example, iCloud Drive, but it does not update automatically.
 
 ## Publish on GitHub Pages
 

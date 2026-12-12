@@ -1209,7 +1209,10 @@ $("external-query").addEventListener("input", event => {
 $("backup").addEventListener("click", () => {
   if (!storageReady) return notice("Cannot export until the songbook has been restored.", true);
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  downloadFile(blob, "sing-together-songbook.json");
+  const date = new Date();
+  const pad = number => String(number).padStart(2, "0");
+  const timestamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
+  downloadFile(blob, `sing-together-songbook_${timestamp}.json`);
   notice("The backup has been downloaded.");
 });
 $("restore").addEventListener("click", () => $("backup-file").click());
