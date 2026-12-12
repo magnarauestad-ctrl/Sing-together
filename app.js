@@ -132,6 +132,7 @@ function emptyMessage(title, text) {
 }
 
 function showView(view) {
+  if (view !== "reader") setSongFullscreen(false);
   currentView = view;
   document.body.classList.toggle("reading", view === "reader");
   for (const id of ["library", "sets", "find", "set", "reader"]) {
@@ -264,6 +265,11 @@ function chordLine(line) {
   return found && valid;
 }
 
+function canAlignChordLine(line, next) {
+  return next !== undefined && next.trim() && !chordLine(next) &&
+    !/[\t|]/.test(line) && !/\t|\[[^\]]+\]|^\s*\{|^\s*[eEBGDA]\|/.test(next);
+}
+
 function chordProLines(text) {
   const lines = text.split("\n");
   const output = [];
@@ -271,9 +277,7 @@ function chordProLines(text) {
     const line = lines[i];
     if (!chordLine(line)) { output.push(line); continue; }
     const next = lines[i + 1];
-    const canAlign = next !== undefined && next.trim() && !chordLine(next) &&
-      !/[\t|]/.test(line) && !/\t|\[[^\]]+\]|^\s*\{|^\s*[eEBGDA]\|/.test(next);
-    if (!canAlign) {
+    if (!canAlignChordLine(line, next)) {
       output.push(line.replace(/\S+/g, token => token.split("|").map(part => isChord(part) ? `[${part}]` : part).join("|")));
       continue;
     }
@@ -360,7 +364,12 @@ function renderSongText(text) {
   const container = $("song-content");
   container.replaceChildren();
   const lyricsOnly = $("lyrics-only").checked;
-  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  for (let index = 0; index < lines.length; index++) {
+    let line = lines[index];
+    if (chordLine(line) && canAlignChordLine(line, lines[index + 1])) {
+      line = chordProLines(`${line}\n${lines[++index]}`);
+    }
     const directive = line.match(/^\s*\{([^}:]+)(?::\s*(.*))?\}\s*$/);
     if (directive) {
       const name = directive[1].trim().toLowerCase();
@@ -639,7 +648,14 @@ function openSong(id, fromSet) {
   readerFromSet = fromSet;
   transpose = 0;
   $("lyrics-only").checked = false;
+  $("reader-view").scrollTop = 0;
   showView("reader");
+}
+
+function setSongFullscreen(active) {
+  document.body.classList.toggle("song-fullscreen", active);
+  $("fullscreen-song").setAttribute("aria-pressed", String(active));
+  $("fullscreen-song").textContent = active ? "Exit full screen" : "Full screen";
 }
 
 function openSongForm(song = null) {
@@ -648,13 +664,42 @@ function openSongForm(song = null) {
   $("song-title").value = song?.title || "";
   $("song-artist").value = song?.artist || "";
   $("song-categories").value = song?.categories.join(", ") || "";
-  $("song-url").value = song?.url || "";
+  $("category-preset").value = "";
   $("song-text").value = song?.text || "";
+  $("paste-chordpro").open = false;
+  $("paste-chordpro-text").value = "";
+  $("paste-chordpro-error").hidden = true;
   $("form-error").hidden = true;
   $("song-import-warning").hidden = true;
   updateChordProPreview();
   $("song-dialog").showModal();
   $("song-title").focus();
+}
+
+function chordProMetadata(text) {
+  const lines = text.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
+  const metadata = { title: "", artist: "" };
+  let hasDirectives = false;
+  for (const line of lines) {
+    const directive = line.match(/^\{(title|t|artist|subtitle|st):\s*(.*?)\s*\}$/i);
+    if (!directive) continue;
+    hasDirectives = true;
+    const field = /^(title|t)$/i.test(directive[1]) ? "title" : "artist";
+    if (!metadata[field]) metadata[field] = directive[2];
+  }
+  return { metadata, hasDirectives };
+}
+
+function pastedSongDetails(text) {
+  const { metadata, hasDirectives } = chordProMetadata(text);
+  if (hasDirectives) return metadata;
+  const lines = text.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
+  const candidate = line => line && line.length <= 160 && !/[{}\[\]]/.test(line) &&
+    !chordLine(line) && !/^(?:verse|chorus|bridge|intro|outro|vers|refreng)\s*\d*\s*:?$/i.test(line);
+  return {
+    title: candidate(lines[0]) ? lines[0].replace(/^title:\s*/i, "") : "",
+    artist: candidate(lines[0]) && candidate(lines[1]) ? lines[1].replace(/^(?:artist|by):\s*/i, "") : ""
+  };
 }
 
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => showView(tab.dataset.view)));
@@ -664,6 +709,43 @@ $("new-song").addEventListener("click", () => openSongForm());
 $("close-song").addEventListener("click", () => $("song-dialog").close());
 $("cancel-song").addEventListener("click", () => $("song-dialog").close());
 $("edit-song").addEventListener("click", () => openSongForm(data.songs.find(song => song.id === selectedSong)));
+$("category-preset").addEventListener("change", event => {
+  const category = event.currentTarget.value;
+  if (!category) return;
+  const categories = $("song-categories").value.split(",").map(value => value.trim()).filter(Boolean);
+  if (!categories.some(value => value.toLocaleLowerCase() === category.toLocaleLowerCase())) categories.push(category);
+  $("song-categories").value = categories.join(", ");
+  event.currentTarget.value = "";
+});
+$("apply-chordpro").addEventListener("click", () => {
+  const text = $("paste-chordpro-text").value;
+  if (!text.trim()) {
+    $("paste-chordpro-error").textContent = "Paste ChordPro text before replacing the lyrics.";
+    $("paste-chordpro-error").hidden = false;
+    return;
+  }
+  $("song-text").value = text;
+  const { metadata } = chordProMetadata(text);
+  for (const field of ["title", "artist"]) {
+    if (!$(`song-${field}`).value.trim() && metadata[field] && metadata[field].length <= 160) {
+      $(`song-${field}`).value = metadata[field];
+    }
+  }
+  $("paste-chordpro-error").hidden = true;
+  $("form-error").hidden = true;
+  $("paste-chordpro").open = false;
+  updateChordProPreview();
+  $("song-text").focus();
+});
+$("song-text").addEventListener("paste", event => {
+  if (editingSong || $("song-text").value.trim() || !event.clipboardData) return;
+  const details = pastedSongDetails(event.clipboardData.getData("text/plain"));
+  for (const field of ["title", "artist"]) {
+    if (!$(`song-${field}`).value.trim() && details[field] && details[field].length <= 160) {
+      $(`song-${field}`).value = details[field];
+    }
+  }
+});
 for (const id of ["song-title", "song-artist", "song-text"]) {
   $(id).addEventListener("input", () => { $("form-error").hidden = true; updateChordProPreview(); });
 }
@@ -673,10 +755,10 @@ $("download-text").addEventListener("click", () => downloadSongFile(false));
 $("song-form").addEventListener("submit", event => {
   event.preventDefault();
   const title = $("song-title").value.trim();
-  const url = $("song-url").value.trim();
+  const url = data.songs.find(song => song.id === editingSong)?.url || "";
   const text = $("song-text").value.trim();
   if (!title || (!url && !text) || !safeUrl(url)) {
-    $("form-error").textContent = "Enter a title and lyrics or a valid http/https link.";
+    $("form-error").textContent = "Enter a title and lyrics.";
     $("form-error").hidden = false;
     return;
   }
@@ -796,6 +878,11 @@ document.addEventListener("click", event => {
 });
 
 $("reader-back").addEventListener("click", () => showView(readerFromSet ? "set" : "library"));
+$("fullscreen-song").addEventListener("click", () => setSongFullscreen(!document.body.classList.contains("song-fullscreen")));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && document.body.classList.contains("song-fullscreen") &&
+      !$("song-dialog").open && !$("decision-dialog").open) setSongFullscreen(false);
+});
 $("delete-song").addEventListener("click", async () => {
   const song = data.songs.find(item => item.id === selectedSong);
   if (!song || !await decide("Delete song", `Delete "${song.title}" from your songbook and all setlists?`, null, "Delete song")) return;

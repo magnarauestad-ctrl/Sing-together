@@ -29,7 +29,11 @@ When updating the app files, also change the version in `service-worker.js` befo
 
 ## Add songs
 
-Choose **Add song**, or **Import file** for `.chordpro`, `.chopro`, `.cho`, `.chord`, `.chords`, `.pro`, `.txt` files containing UTF-8 text, and `.pdf` files containing searchable text. You can also save a link to the original without lyrics. Separate categories with commas.
+Choose **Add song**, or **Import file** for `.chordpro`, `.chopro`, `.cho`, `.chord`, `.chords`, `.pro`, `.txt` files containing UTF-8 text, and `.pdf` files containing searchable text. Separate categories with commas. Links already saved in older songbooks are retained.
+
+In the song editor, **Add a category** adds a suggested style to the categories field; you can select several or type your own. For an existing or new song, open **Paste ChordPro**, paste the text, and choose **Replace lyrics**. This changes the editor only until you save; existing title and artist values are kept, while empty fields may be filled from ChordPro metadata.
+
+When you paste into the empty lyrics field of a new song, the first two non-empty lines may fill empty title and artist fields. ChordPro title and artist directives are also recognized. This is a best guess: check the fields before saving. Existing field values and the pasted text are not changed.
 
 When importing a PDF, Sing Together attempts to extract text locally on the device. Review the text in the editor before saving: line breaks, order, and chord placement may be incorrect. Only the text is saved, not the PDF file. Pages without text are reported; scanned PDFs without a text layer and password-protected files cannot be imported. PDFs can be up to 20 MB. If the PDF reader cannot start when opening the app directly as a file on a Mac, run `Start Sing Together.command` and use `http://localhost:8765` instead. PDF import requires an up-to-date browser, such as Safari 18 or later. [PDF.js](https://mozilla.github.io/pdf.js/) version 6.5.438 is included with the app, with its license in `vendor/pdfjs`. No PDFs are sent to an online service.
 
@@ -48,8 +52,10 @@ ChordPro uses chords in square brackets, for example:
 
 You can also use plain text with chords on separate lines above the lyrics. The app tries to recognize chord lines; check the result, since ordinary text files do not always make chords unambiguous. Common chords and slash chords can be transposed. H is interpreted as international B; international B and Bb are used in the result. Choose **Lyrics only** to hide recognized chords. Guitar tablature and unusual chord formats cannot be transposed here. The PDF itself is not transposed, but recognized chords in text extracted from a PDF can be transposed.
 
+When viewing a song, choose **Full screen** for a distraction-free view that fills the app, including on iPhone. Choose **Exit full screen** or go back to leave it. Long lines wrap to the available width; check the placement of chords and tablature with unusual formatting.
+
 ## Search and rights
 
-Search opens NorTabs, Ultimate Guitar, or Lovsang.no in a new tab; the search term is sent to the chosen website. The app does not search or download content from these sites. External links and PDFs open at their source and cannot be transposed in the app. Use only files and lyrics you have the right to use, and respect website terms and any licenses.
+Search opens NorTabs, Ultimate Guitar, or Lovsang.no in a new tab; the search term is sent to the chosen website. The app does not search or download content from these sites. Previously saved external links open at their source and cannot be transposed in the app. Use only files and lyrics you have the right to use, and respect website terms and any licenses.
 
 [Ultimate Guitar's terms, section 5.4](https://www.ultimate-guitar.com/about/tos.htm), prohibit, among other things, automated extraction of content. Lovsang.no also has its own resources and possible rights associated with the songs; check its terms and any required licenses.
