@@ -1,11 +1,18 @@
 "use strict";
 
 const cachePrefix = `samspill-shell:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}v7`;
+const cacheName = `${cachePrefix}v10`;
 const shellFiles = [
   "./",
   "./index.html",
   "./style.css",
+  "./chord-diagrams.css",
+  "./chord-diagrams.js",
+  "./presentation.js",
+  "./presentation-fit.js",
+  "./presentation.html",
+  "./presentation-screen.js",
+  "./presentation.css",
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg",
@@ -46,13 +53,14 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  url.hash = "";
   const appNavigation = request.mode === "navigate" && url.origin === scopeUrl.origin &&
     (url.pathname === scopeUrl.pathname || url.pathname === new URL(indexUrl).pathname);
   const pdfAsset = url.origin === scopeUrl.origin && url.pathname.startsWith(pdfAssetsPath);
   if (!appNavigation && !pdfAsset && !shellUrls.has(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    const cached = await cache.match(request.mode === "navigate" ? indexUrl : request);
+    const cached = await cache.match(appNavigation ? indexUrl : request);
     return cached || fetch(request);
   })());
 });

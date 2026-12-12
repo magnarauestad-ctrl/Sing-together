@@ -18,7 +18,7 @@ The phone and Mac each have their own songbook, and different browsers and addre
 GitHub Pages is a public website. Upload only the app files, never backups, song files, passwords, or other private content. Songs added to the app remain on each device and are not uploaded to GitHub.
 
 1. Create a repository on GitHub, for example `sing-together`. With GitHub Free, the repository must be public for GitHub Pages.
-2. Upload `index.html`, `app.js`, `style.css`, `service-worker.js`, `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` to the root of the repository. Also upload the entire `vendor/pdfjs` folder, including its subfolders and files, preserving the folder structure. You can use GitHub Desktop. When uploading on the website, you may need to upload files in several batches.
+2. Upload `index.html`, `app.js`, `style.css`, `chord-diagrams.js`, `chord-diagrams.css`, `presentation.js`, `presentation-fit.js`, `presentation.html`, `presentation-screen.js`, `presentation.css`, `service-worker.js`, `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` to the root of the repository. Also upload the entire `vendor/pdfjs` folder, including its subfolders and files, preserving the folder structure. You can use GitHub Desktop. When uploading on the website, you may need to upload files in several batches.
 3. Go to **Settings → Pages**, choose **Deploy from a branch**, select the `main` branch and `/ (root)` folder, and save. Once published, the address appears under Pages, usually `https://USERNAME.github.io/sing-together/`.
 4. Open the address in Safari on the iPhone while online. Choose **Share → Add to Home Screen**, then open Sing Together from the home screen. Wait until the app says it is ready for offline use.
 5. Export a backup from the old songbook and transfer it to Files on the iPhone. Import it in Sing Together opened from the home screen. Safari and the home-screen app may have separate storage, and import replaces the songbook in the receiving app.
@@ -54,7 +54,25 @@ You can also use plain text with chords on separate lines above the lyrics. The 
 
 When viewing a song, choose **Full screen** for a distraction-free view that fills the app, including on iPhone. Choose **Exit full screen** or go back to leave it. Long lines wrap to the available width; check the placement of chords and tablature with unusual formatting.
 
+Choose a **Capo fret** in the song view to change the displayed chord shapes while keeping the sounding key. A ChordPro `{capo: 2}` directive sets the original capo position; without one, the original is assumed to have no capo. **Transpose** changes the sounding key independently. Choose **Save capo & transpose** to remember both settings for this song; otherwise changes are temporary. Saving does not alter the original lyrics or chords. Check unusual chord and tablature formats manually.
+
 Pinch on the song text to adjust its size, or use the A− and A+ buttons. Pinch-to-zoom on the rest of the app is disabled, which also limits browser zoom for other interface elements.
+
+## Playing and sharing
+
+Mark songs with the star and choose **Favorites only** to find them quickly. The **Dark mode** button switches the display; the preference is saved with the songbook. Favorites, saved capo and transpose, and the theme are included in backups.
+
+Use **Start scrolling** and **Scroll speed** in the song view to scroll automatically. Stop with the button, by touching the song text, or with the mouse wheel. Scrolling also stops when leaving a song or switching full screen. Open **Guitar chord diagrams** to see a selection of common guitar shapes for the displayed chords. Unsupported chords are listed rather than guessed; diagrams use the selected capo and transposition.
+
+### Present lyrics
+
+Open a song and choose **Start presentation**. The app attempts to recognize headings such as Verse, Vers, Chorus and Refreng, and ChordPro section directives. It divides the lyrics into short parts and highlights the current part in the song. Check the division before presenting: heading detection is a best guess. Use **Previous part** and **Next part**, or leave **Follow song scrolling** enabled to follow the visible area as you scroll manually or automatically. Very long lines may span several parts; the entire original line is highlighted.
+
+Choose **Show lyrics here** for a large lyrics-only view with navigation buttons. With iPhone AirPlay screen mirroring, the phone and TV show the same view; the phone cannot show separate controls while the TV shows only the lyrics.
+
+On a computer with a second display, **Open second screen** opens a separate window to move to that display. It works between windows in the same browser and origin, requires HTTPS or localhost and BroadcastChannel support, and may require allowing pop-ups. It does not connect a phone to a separate TV or sync different devices. A Bluetooth pedal that acts as a keyboard and sends arrow keys or Page Up/Page Down can move between parts; other pedal key mappings are not supported. Show or project only lyrics you have the right to use.
+
+To share a setlist, open it and choose **Export setlist**. The JSON file includes the songs' text, categories, links and saved song settings, so share it only with people entitled to receive that content. On the other device choose **Setlists → Import setlist** and confirm. Import adds a new setlist without replacing the existing songbook; matching songs with the same title, artist, text, link and categories are reused with their existing settings, while other songs are added. A setlist file is not a full backup, and neither sharing nor backup provides automatic sync.
 
 ## Search and rights
 

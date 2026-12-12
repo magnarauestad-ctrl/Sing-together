@@ -12,12 +12,18 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="chord-diagrams.css">
+  <link rel="stylesheet" href="presentation.css">
+  <script src="chord-diagrams.js" defer></script>
+  <script src="presentation-fit.js" defer></script>
+  <script src="presentation.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true">♫</span><span>Sing Together<small>YOUR SONGBOOK</small></span></div>
     <p>All your songs. One place.</p>
+    <button class="button subtle" id="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
     <button class="button primary" id="new-song" type="button">+ Add song</button>
   </header>
   <main>
@@ -47,13 +53,14 @@
         </div>
       </div>
       <div class="filters"><label><span>Search your songbook</span><input id="library-search" type="search" placeholder="Search by song, artist, or category"></label><label><span>Category</span><select id="category-filter"><option value="">All categories</option></select></label></div>
+      <label class="lyrics-switch"><input id="favorites-only" type="checkbox"> Favorites only</label>
       <div id="song-list" class="song-list"></div>
       <div class="storage"><div><strong>Keep your songbook safe</strong><p>Stored in this browser. Export a backup to move it to another device.</p></div><div class="actions"><button id="backup" class="button subtle" type="button">Export backup</button><button id="restore" class="button subtle" type="button">Import backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden></div></div>
       <p id="offline-status" class="small" role="status" aria-live="polite">Offline access requires HTTPS (or localhost) and a supported browser.</p>
     </section>
 
     <section id="sets-view" class="view" hidden>
-      <div class="section-heading"><div><p class="eyebrow">READY FOR YOUR NEXT SESSION</p><h2>Setlists</h2><p>Arrange your songs in the order you want to play them.</p></div><button class="button primary" id="new-set" type="button">+ New setlist</button></div>
+      <div class="section-heading"><div><p class="eyebrow">READY FOR YOUR NEXT SESSION</p><h2>Setlists</h2><p>Arrange your songs in the order you want to play them.</p></div><div class="actions"><button id="import-set" class="button secondary" type="button">Import setlist</button><input id="set-file" type="file" accept=".json,application/json" hidden><button class="button primary" id="new-set" type="button">+ New setlist</button></div></div>
       <div id="set-list" class="set-list"></div>
     </section>
 
@@ -70,25 +77,43 @@
 
     <section id="set-view" class="view" hidden>
       <button class="back" data-action="back-sets" type="button">← All setlists</button>
-      <div class="section-heading"><div><p class="eyebrow">SETLIST</p><h2 id="set-title"></h2><p id="set-count"></p></div><div class="actions"><button id="rename-set" class="button secondary" type="button">Rename</button><button id="delete-set" class="button subtle danger" type="button">Delete setlist</button></div></div>
+      <div class="section-heading"><div><p class="eyebrow">SETLIST</p><h2 id="set-title"></h2><p id="set-count"></p></div><div class="actions"><button id="export-set" class="button secondary" type="button">Export setlist</button><button id="rename-set" class="button secondary" type="button">Rename</button><button id="delete-set" class="button subtle danger" type="button">Delete setlist</button></div></div>
       <div class="add-to-set"><label for="add-song-select">Add song</label><div><select id="add-song-select"></select><button id="add-to-set" class="button primary" type="button">Add</button></div></div>
       <div id="set-songs" class="song-list"></div>
     </section>
 
     <section id="reader-view" class="view" hidden>
       <button class="back" id="reader-back" type="button">← Back</button>
-      <div class="reader-head"><div><p class="eyebrow">SONG VIEW</p><h2 id="reader-title"></h2><p id="reader-artist"></p><div id="reader-categories" class="badges"></div></div><div class="actions"><button id="fullscreen-song" class="button secondary" type="button" aria-pressed="false">Full screen</button><button id="edit-song" class="button secondary" type="button">Edit</button><button id="delete-song" class="button subtle danger" type="button">Delete</button></div></div>
+      <div class="reader-head"><div><p class="eyebrow">SONG VIEW</p><h2 id="reader-title"></h2><p id="reader-artist"></p><div id="reader-categories" class="badges"></div></div><div class="actions"><button id="presentation-toggle" class="button primary" type="button" aria-pressed="false">Start presentation</button><button id="favorite-song" class="button secondary" type="button" aria-pressed="false">☆ Favorite</button><button id="reader-theme-toggle" class="button subtle" type="button" aria-pressed="false">Dark mode</button><button id="fullscreen-song" class="button secondary" type="button" aria-pressed="false">Full screen</button><button id="edit-song" class="button secondary" type="button">Edit</button><button id="delete-song" class="button subtle danger" type="button">Delete</button></div></div>
+      <div id="presentation-controls" class="presentation-controls" hidden>
+        <div class="actions"><button id="presentation-prev" class="button secondary" type="button">← Previous part</button><button id="presentation-next" class="button secondary" type="button">Next part →</button><button id="presentation-mirror" class="button secondary" type="button">Show lyrics here</button><button id="presentation-window" class="button secondary" type="button">Open second screen</button></div>
+        <label class="lyrics-switch"><input id="presentation-follow" type="checkbox" checked> Follow song scrolling</label>
+        <p id="presentation-status" class="small" role="status" aria-live="polite"></p>
+        <p class="small">Use arrow keys or Page Up / Page Down with a compatible Bluetooth pedal. Screen mirroring shows the same view on both screens.</p>
+      </div>
       <div class="reader-tools">
         <div class="tool-group"><span>Transpose</span><div><button id="transpose-down" type="button" aria-label="Transpose down one semitone">−</button><button id="transpose-reset" type="button">Original</button><button id="transpose-up" type="button" aria-label="Transpose up one semitone">+</button></div></div>
+        <label class="tool-group">Capo fret<select id="capo-fret" aria-describedby="capo-help"><option value="0">No capo</option><option value="1">Fret 1</option><option value="2">Fret 2</option><option value="3">Fret 3</option><option value="4">Fret 4</option><option value="5">Fret 5</option><option value="6">Fret 6</option><option value="7">Fret 7</option><option value="8">Fret 8</option><option value="9">Fret 9</option><option value="10">Fret 10</option><option value="11">Fret 11</option><option value="12">Fret 12</option></select></label>
         <div class="tool-group"><span>Text size</span><div><button id="font-down" type="button" aria-label="Decrease text size">A−</button><button id="font-up" type="button" aria-label="Increase text size">A+</button></div></div>
         <label class="lyrics-switch"><input id="lyrics-only" type="checkbox"> Lyrics only</label>
+        <button id="save-performance" type="button" class="button secondary">Save capo &amp; transpose</button>
+        <label class="tool-group">Scroll speed <input id="scroll-speed" type="range" min="10" max="120" value="35" aria-label="Scroll speed"></label>
+        <button id="scroll-toggle" type="button" class="button secondary" aria-pressed="false">Start scrolling</button>
       </div>
+      <p id="capo-help" class="small" role="status"></p>
+      <p id="reader-status" class="small" role="status" aria-live="polite"></p>
+      <details id="chord-guide"><summary>Guitar chord diagrams</summary><p class="small">Common chord shapes shown below; unsupported chords are listed.</p><div id="chord-diagrams"></div><p id="unsupported-chords" class="small"></p></details>
       <div id="reader-source"></div>
       <div id="song-content" class="song-content"></div>
       <div id="reader-navigation" class="reader-navigation" hidden><button id="previous-song" class="button secondary" type="button">← Previous</button><button id="next-song" class="button secondary" type="button">Next →</button></div>
     </section>
   </main>
   <footer>For music you have the right to use · Data is stored locally in your browser</footer>
+
+  <dialog id="presentation-dialog" aria-label="Lyrics presentation">
+    <div class="presentation-slide"><div id="presentation-label"></div><div id="presentation-lyrics" aria-live="polite"></div></div>
+    <div class="presentation-actions"><button id="mirror-prev" type="button">← Previous</button><span id="presentation-count"></span><button id="mirror-next" type="button">Next →</button><button id="mirror-close" type="button">Close</button></div>
+  </dialog>
 
   <dialog id="song-dialog">
     <form id="song-form">

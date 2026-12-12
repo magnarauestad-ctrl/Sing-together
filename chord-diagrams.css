@@ -1,0 +1,44 @@
+.chord-diagram {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  height: auto;
+  color: inherit;
+  font-family: system-ui, sans-serif;
+}
+
+.chord-diagram__line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.chord-diagram__nut {
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
+.chord-diagram__name {
+  fill: currentColor;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.chord-diagram__marker,
+.chord-diagram__string {
+  fill: currentColor;
+  font-size: 14px;
+}
+
+.chord-diagram__finger {
+  fill: currentColor;
+}
+
+.chord-diagram__finger-number {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .chord-diagram__finger-number {
+  fill: #15211c;
+}

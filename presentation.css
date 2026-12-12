@@ -1,0 +1,11 @@
+.presentation-screen,#presentation-dialog{box-sizing:border-box;margin:0;background:#111;color:#fff;font-family:system-ui,-apple-system,sans-serif}
+.presentation-screen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+#presentation-dialog[open]{width:100%;height:100%;width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;display:flex;flex-direction:column}
+#presentation-dialog::backdrop{background:#111}
+.presentation-slide{box-sizing:border-box;width:100%;display:flex;flex:1;min-height:0;flex-direction:column;justify-content:center;justify-content:safe center;align-items:center;text-align:center;padding:clamp(12px,4vw,48px);overflow:auto}
+#screen-label,#presentation-label{font-size:clamp(16px,2.4vw,30px);color:#c6cbc8;margin-bottom:18px}
+#screen-lyrics,#presentation-lyrics{white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(24px,5vw,72px);line-height:1.35;font-weight:650;max-width:100%}
+.presentation-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font-size:14px}
+.presentation-actions button{border:1px solid #89958e;background:#28352e;color:#fff;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}
+.presentation-actions button:disabled{opacity:.4}
+.presentation-actions button:focus-visible{outline:3px solid #f4ca98;outline-offset:2px}

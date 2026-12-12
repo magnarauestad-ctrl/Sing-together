@@ -11,9 +11,14 @@ let selectedSet = null;
 let readerFromSet = false;
 let editingSong = null;
 let transpose = 0;
+let originalCapo = 0;
+let capo = 0;
 let fontSize = 18;
 let folderResults = null;
 let folderScan = 0;
+let scrollFrame = null;
+let lastScrollTime = null;
+let scrollPosition = 0;
 const songFilePattern = /\.(txt|cho|chord|chords|chordpro|chopro|pro|pdf)$/i;
 
 function notice(message, error = false) {
@@ -52,12 +57,17 @@ function safeUrl(value) {
 
 function validData(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.songs) || !Array.isArray(value.sets)) return false;
+  if (value.theme !== undefined && !["light", "dark"].includes(value.theme)) return false;
   const ids = new Set();
   for (const song of value.songs) {
     if (!song || typeof song.id !== "string" || !song.id || ids.has(song.id) ||
         typeof song.title !== "string" || !song.title.trim() || typeof song.artist !== "string" ||
         typeof song.text !== "string" || typeof song.url !== "string" || (!song.text.trim() && !song.url.trim()) || !safeUrl(song.url) ||
-        !Array.isArray(song.categories) || !song.categories.every(category => typeof category === "string")) return false;
+        !Array.isArray(song.categories) || !song.categories.every(category => typeof category === "string") ||
+        (song.favorite !== undefined && typeof song.favorite !== "boolean") ||
+        (song.performance !== undefined && (!song.performance || !Number.isInteger(song.performance.transpose) ||
+          song.performance.transpose < -12 || song.performance.transpose > 12 ||
+          !Number.isInteger(song.performance.capo) || song.performance.capo < 0 || song.performance.capo > 12))) return false;
     ids.add(song.id);
   }
   const setIds = new Set();
@@ -132,6 +142,8 @@ function emptyMessage(title, text) {
 }
 
 function showView(view) {
+  stopScrolling();
+  if (view !== "reader") presentation.stop();
   if (view !== "reader") setSongFullscreen(false);
   currentView = view;
   document.body.classList.toggle("reading", view === "reader");
@@ -164,6 +176,13 @@ function songRow(song, set, index) {
   }
   open.append(node("span", "song-icon", "♫"), info);
   row.append(open);
+  if (!set) {
+    const favorite = actionButton(song.favorite ? "Remove from favorites" : "Add to favorites", "toggle-favorite", song.id, song.favorite ? "★" : "☆");
+    favorite.setAttribute("aria-pressed", String(!!song.favorite));
+    const controls = node("div", "row-buttons");
+    controls.append(favorite);
+    row.append(controls);
+  }
   if (set) {
     const controls = node("div", "row-buttons");
     const up = actionButton("Move up", "move-up", song.id, "↑");
@@ -187,7 +206,7 @@ function renderLibrary() {
   const query = $("library-search").value.trim().toLocaleLowerCase("nb");
   const songs = data.songs.filter(song => {
     const searchText = [song.title, song.artist, ...song.categories].join(" ").toLocaleLowerCase("nb");
-    return (!select.value || song.categories.includes(select.value)) && searchText.includes(query);
+    return (!$("favorites-only").checked || song.favorite) && (!select.value || song.categories.includes(select.value)) && searchText.includes(query);
   }).sort((a, b) => a.title.localeCompare(b.title, "nb"));
   const list = $("song-list");
   list.replaceChildren();
@@ -250,7 +269,7 @@ function transposeChord(text, amount) {
   const names = flat ? flatNames : sharpNames;
   const note = (letter, accidental) => {
     const shift = accidental === "#" || accidental === "♯" ? 1 : accidental === "b" || accidental === "♭" ? -1 : 0;
-    return names[(pitches[letter] + shift + amount + 24) % 12];
+    return names[((pitches[letter] + shift + amount) % 12 + 12) % 12];
   };
   return note(match[1], match[2]) + match[3] + (match[4] ? `/${note(match[4], match[5])}` : "");
 }
@@ -352,15 +371,15 @@ function downloadSongFile(convert) {
   }
 }
 
-function transposeChordLine(line) {
+function transposeChordLine(line, amount) {
   return line.replace(/(\S+)([ \t]*)/g, (part, token, space, index) => {
-    const changed = token.replace(/[A-H][#b♯♭]?(?:(?:maj|min|dim|aug|sus|add|dom|omit|no|m|M)|[0-9#b♯♭+°ø()\-])*(?:\/[A-H][#b♯♭]?)?|N\.C\./g, value => transposeChord(value, transpose));
+    const changed = token.replace(/[A-H][#b♯♭]?(?:(?:maj|min|dim|aug|sus|add|dom|omit|no|m|M)|[0-9#b♯♭+°ø()\-])*(?:\/[A-H][#b♯♭]?)?|N\.C\./g, value => transposeChord(value, amount));
     if (!space || space.includes("\t") || index + part.length === line.length) return changed + space;
     return changed + " ".repeat(Math.max(1, space.length - (changed.length - token.length)));
   });
 }
 
-function renderSongText(text) {
+function renderSongText(text, amount) {
   const container = $("song-content");
   container.replaceChildren();
   const lyricsOnly = $("lyrics-only").checked;
@@ -374,13 +393,14 @@ function renderSongText(text) {
     if (directive) {
       const name = directive[1].trim().toLowerCase();
       if (["title", "t", "subtitle", "st", "artist", "key", "capo"].includes(name) || name.startsWith("end_of_")) continue;
-      const label = name.startsWith("start_of_") ? name.slice(9) : ["comment", "c"].includes(name) ? directive[2] : null;
+      const shortSection = name === "sov" ? "verse" : name === "soc" ? "chorus" : name === "sob" ? "bridge" : null;
+      const label = name.startsWith("start_of_") ? name.slice(9) : shortSection || (["comment", "c"].includes(name) ? directive[2] : null);
       if (label) container.append(node("div", "section-label", label === "chorus" ? "Chorus" : label === "verse" ? "Verse" : label));
       continue;
     }
     if (chordLine(line)) {
       if (!lyricsOnly) {
-        const content = transposeChordLine(line);
+        const content = transposeChordLine(line, amount);
         container.append(node("div", "chord-line", content || " "));
       }
       continue;
@@ -399,7 +419,7 @@ function renderSongText(text) {
       if (lyricsOnly) row.append(document.createTextNode(lyric));
       else {
         const pair = node("span", "inline-pair");
-        pair.append(node("span", "chord", transposeChord(match[1], transpose)), node("span", "lyric", lyric || " "));
+        pair.append(node("span", "chord", transposeChord(match[1], amount)), node("span", "lyric", lyric || " "));
         row.append(pair);
       }
     });
@@ -408,12 +428,26 @@ function renderSongText(text) {
   }
 }
 
+function songCapo(text) {
+  const directive = text.match(/^[ \t]*\{capo(?:[ \t]*:[ \t]*([^}\r\n]*))?[ \t]*\}[ \t]*$/im);
+  if (!directive) return 0;
+  const value = directive[1]?.trim();
+  return value && /^(?:[0-9]|1[0-2])$/.test(value) ? Number(value) : null;
+}
+
 function renderReader() {
   const song = data.songs.find(item => item.id === selectedSong);
   if (!song) return;
+  const newOriginalCapo = songCapo(song.text);
+  if (newOriginalCapo !== originalCapo) {
+    if (capo === (originalCapo ?? 0)) capo = newOriginalCapo ?? 0;
+    originalCapo = newOriginalCapo;
+  }
   $("reader-title").textContent = song.title;
   $("reader-artist").textContent = song.artist || "Unknown artist";
   $("reader-categories").replaceChildren(...song.categories.map(category => node("span", "badge", category)));
+  $("favorite-song").textContent = song.favorite ? "★ Favorite" : "☆ Favorite";
+  $("favorite-song").setAttribute("aria-pressed", String(!!song.favorite));
   $("transpose-reset").textContent = transpose ? `${transpose > 0 ? "+" : ""}${transpose}` : "Original";
   $("transpose-down").disabled = transpose <= -12;
   $("transpose-up").disabled = transpose >= 12;
@@ -427,25 +461,98 @@ function renderReader() {
     link.rel = "noopener noreferrer";
     source.append(link);
   }
-  if (song.text.trim()) renderSongText(song.text);
+  if (song.text.trim()) renderSongText(song.text, transpose + (originalCapo ?? 0) - capo);
   else $("song-content").replaceChildren(node("p", "link-only", "This song only has a link. Open the original source to view it. Transpose and lyrics-only mode apply only to content in your songbook."));
   $("transpose-down").disabled ||= !song.text.trim();
   $("transpose-up").disabled ||= !song.text.trim();
   $("transpose-reset").disabled = !song.text.trim();
+  $("capo-fret").value = String(capo);
+  $("capo-fret").disabled = !song.text.trim() || originalCapo === null;
+  $("save-performance").disabled = !song.text.trim() || originalCapo === null;
+  $("capo-help").textContent = originalCapo === null
+    ? "The song's capo value is invalid. Edit the {capo: ...} directive to use a fret from 0 to 12."
+    : `Original capo: ${originalCapo === 0 ? "none" : `fret ${originalCapo}`}. Chord shapes adjust to keep the sounding key; transpose changes the sounding key.`;
   $("lyrics-only").disabled = !song.text.trim();
   const set = readerFromSet && data.sets.find(item => item.id === selectedSet);
   const index = set ? set.songIds.indexOf(song.id) : -1;
   $("reader-navigation").hidden = !set || index < 0;
   $("previous-song").disabled = index <= 0;
   $("next-song").disabled = !set || index >= set.songIds.length - 1;
+  renderChordDiagrams();
+  presentation.refresh();
 }
 
 function render() {
+  document.documentElement.dataset.theme = data.theme || "light";
+  for (const id of ["theme-toggle", "reader-theme-toggle"]) {
+    $(id).textContent = data.theme === "dark" ? "Light mode" : "Dark mode";
+    $(id).setAttribute("aria-pressed", String(data.theme === "dark"));
+  }
   renderLibrary();
   renderSets();
   renderFolderReview();
   if (currentView === "set") renderSet();
   if (currentView === "reader") renderReader();
+}
+
+function toggleFavorite(id) {
+  if (!commit(next => {
+    const song = next.songs.find(item => item.id === id);
+    song.favorite = !song.favorite;
+  }) && currentView === "reader") $("reader-status").textContent = $("notice").textContent;
+}
+
+function renderChordDiagrams() {
+  const chords = new Set();
+  for (const chord of $("song-content").querySelectorAll(".chord")) chords.add(chord.textContent);
+  for (const line of $("song-content").querySelectorAll(".chord-line")) {
+    for (const token of line.textContent.split(/[\s|]+/)) if (isChord(token)) chords.add(token);
+  }
+  const container = $("chord-diagrams");
+  container.replaceChildren();
+  const unsupported = [];
+  for (const chord of chords) {
+    const diagram = createChordDiagram(chord);
+    if (diagram) container.append(diagram);
+    else unsupported.push(chord);
+  }
+  $("unsupported-chords").textContent = unsupported.length
+    ? `No diagram available for: ${unsupported.join(", ")}.`
+    : chords.size ? "" : "No chords to show. Turn off Lyrics only to see chord diagrams.";
+}
+
+function stopScrolling() {
+  if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
+  scrollFrame = null;
+  lastScrollTime = null;
+  $("scroll-toggle").textContent = "Start scrolling";
+  $("scroll-toggle").setAttribute("aria-pressed", "false");
+}
+
+function scrollStep(time) {
+  if (scrollFrame === null) return;
+  const container = document.body.classList.contains("song-fullscreen") ? $("reader-view") : document.scrollingElement;
+  if (lastScrollTime !== null) {
+    scrollPosition += Number($("scroll-speed").value) * Math.min(time - lastScrollTime, 100) / 1000;
+    container.scrollTop = scrollPosition;
+    if (container.scrollTop + container.clientHeight >= container.scrollHeight - 1) return stopScrolling();
+  }
+  lastScrollTime = time;
+  scrollFrame = requestAnimationFrame(scrollStep);
+}
+
+function startScrolling() {
+  const container = document.body.classList.contains("song-fullscreen") ? $("reader-view") : document.scrollingElement;
+  if (container.scrollTop + container.clientHeight >= container.scrollHeight - 1) {
+    $("reader-status").textContent = "There is no more content to scroll.";
+    return;
+  }
+  $("reader-status").textContent = "";
+  scrollPosition = container.scrollTop;
+  lastScrollTime = null;
+  $("scroll-toggle").textContent = "Stop scrolling";
+  $("scroll-toggle").setAttribute("aria-pressed", "true");
+  scrollFrame = requestAnimationFrame(scrollStep);
 }
 
 let pdfLibrary = null;
@@ -644,21 +751,28 @@ async function scanFolderFiles(input) {
 }
 
 function openSong(id, fromSet) {
+  presentation.newSong();
   selectedSong = id;
   readerFromSet = fromSet;
-  transpose = 0;
+  const song = data.songs.find(song => song.id === id);
+  transpose = song.performance?.transpose ?? 0;
+  originalCapo = songCapo(song.text);
+  capo = originalCapo === null ? 0 : (song.performance?.capo ?? originalCapo);
+  $("reader-status").textContent = "";
   $("lyrics-only").checked = false;
   $("reader-view").scrollTop = 0;
   showView("reader");
 }
 
 function setSongFullscreen(active) {
+  stopScrolling();
   document.body.classList.toggle("song-fullscreen", active);
   $("fullscreen-song").setAttribute("aria-pressed", String(active));
   $("fullscreen-song").textContent = active ? "Exit full screen" : "Full screen";
 }
 
 function openSongForm(song = null) {
+  stopScrolling();
   editingSong = song?.id || null;
   $("song-form-title").textContent = song ? "Edit song" : "Add song";
   $("song-title").value = song?.title || "";
@@ -705,6 +819,14 @@ function pastedSongDetails(text) {
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => showView(tab.dataset.view)));
 $("library-search").addEventListener("input", renderLibrary);
 $("category-filter").addEventListener("change", renderLibrary);
+$("favorites-only").addEventListener("change", renderLibrary);
+for (const id of ["theme-toggle", "reader-theme-toggle"]) {
+  $(id).addEventListener("click", () => {
+    if (!commit(next => { next.theme = next.theme === "dark" ? "light" : "dark"; }) && currentView === "reader") {
+      $("reader-status").textContent = $("notice").textContent;
+    }
+  });
+}
 $("new-song").addEventListener("click", () => openSongForm());
 $("close-song").addEventListener("click", () => $("song-dialog").close());
 $("cancel-song").addEventListener("click", () => $("song-dialog").close());
@@ -763,7 +885,8 @@ $("song-form").addEventListener("submit", event => {
     return;
   }
   const categories = [...new Set($("song-categories").value.split(",").map(value => value.trim()).filter(Boolean))];
-  const song = { id: editingSong || makeId(data.songs), title, artist: $("song-artist").value.trim(), categories, url, text };
+  const previous = data.songs.find(item => item.id === editingSong);
+  const song = { ...previous, id: editingSong || makeId(data.songs), title, artist: $("song-artist").value.trim(), categories, url, text };
   if (commit(next => {
     const index = next.songs.findIndex(item => item.id === song.id);
     if (index >= 0) next.songs[index] = song;
@@ -838,6 +961,64 @@ $("new-set").addEventListener("click", async () => {
     showView("set");
   }
 });
+$("export-set").addEventListener("click", () => {
+  if (!storageReady) return notice("Cannot export until the songbook has been restored.", true);
+  const set = data.sets.find(item => item.id === selectedSet);
+  if (!set) return notice("The setlist could not be found.", true);
+  const songs = set.songIds.map(id => data.songs.find(song => song.id === id));
+  const contents = { format: "sing-together-setlist", version: 1, name: set.name, songs };
+  try {
+    const blob = new Blob([JSON.stringify(contents, null, 2)], { type: "application/json" });
+    if (blob.size > 10_000_000) throw new Error("The setlist is larger than 10 MB.");
+    downloadFile(blob, "sing-together-setlist.json");
+    notice("Setlist exported, including its song text. Share only content you have the right to share.");
+  } catch (error) {
+    notice(`Could not export the setlist: ${error.message}`, true);
+  }
+});
+$("import-set").addEventListener("click", () => $("set-file").click());
+$("set-file").addEventListener("change", async event => {
+  const input = event.currentTarget;
+  const file = input.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 10_000_000) throw new Error("The setlist is larger than 10 MB.");
+    const imported = JSON.parse(await file.text());
+    if (!imported || imported.format !== "sing-together-setlist" || imported.version !== 1 ||
+        typeof imported.name !== "string" || !imported.name.trim() || imported.name.trim().length > 160 ||
+        !Array.isArray(imported.songs) ||
+        !validData({ version: 1, songs: imported.songs, sets: [{ id: "import", name: imported.name, songIds: imported.songs.map(song => song?.id) }] })) {
+      throw new Error("This is not a valid Sing Together setlist.");
+    }
+    if (!await decide("Import setlist", `Add "${imported.name}" and its ${imported.songs.length} songs? Existing matching songs keep their current settings. Nothing will be replaced.`, null, "Import")) return;
+    let added = 0;
+    let id;
+    if (commit(next => {
+      id = makeId(next.sets);
+      const songIds = [];
+      for (const song of imported.songs) {
+        const existing = next.songs.find(item => !songIds.includes(item.id) && songKey(item) === songKey(song) &&
+          item.url === song.url && JSON.stringify(item.categories) === JSON.stringify(song.categories));
+        if (existing) songIds.push(existing.id);
+        else {
+          const copy = { ...song, id: makeId(next.songs) };
+          next.songs.push(copy);
+          songIds.push(copy.id);
+          added++;
+        }
+      }
+      next.sets.push({ id, name: imported.name.trim(), songIds });
+    })) {
+      selectedSet = id;
+      showView("set");
+      notice(`Setlist imported. ${added} new songs added; matching songs were kept unchanged.`);
+    }
+  } catch (error) {
+    notice(`Could not import the setlist: ${error.message}`, true);
+  } finally {
+    input.value = "";
+  }
+});
 $("rename-set").addEventListener("click", async () => {
   const set = data.sets.find(item => item.id === selectedSet);
   if (!set) return;
@@ -864,6 +1045,7 @@ document.addEventListener("click", event => {
   if (action === "back-sets") return showView("sets");
   if (action === "open-set") { selectedSet = id; return showView("set"); }
   if (action === "open-song") return openSong(id, currentView === "set");
+  if (action === "toggle-favorite") return toggleFavorite(id);
   if (["move-up", "move-down", "remove-from-set"].includes(action)) {
     commit(next => {
       const ids = next.sets.find(item => item.id === selectedSet).songIds;
@@ -878,10 +1060,19 @@ document.addEventListener("click", event => {
 });
 
 $("reader-back").addEventListener("click", () => showView(readerFromSet ? "set" : "library"));
+$("favorite-song").addEventListener("click", () => toggleFavorite(selectedSong));
+$("save-performance").addEventListener("click", () => {
+  if (commit(next => { next.songs.find(song => song.id === selectedSong).performance = { transpose, capo }; })) {
+    $("reader-status").textContent = "Capo and transpose saved for this song.";
+  } else $("reader-status").textContent = $("notice").textContent;
+});
+$("scroll-toggle").addEventListener("click", () => scrollFrame === null ? startScrolling() : stopScrolling());
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopScrolling(); });
+document.addEventListener("wheel", () => { if (scrollFrame !== null) stopScrolling(); }, { passive: true });
 $("fullscreen-song").addEventListener("click", () => setSongFullscreen(!document.body.classList.contains("song-fullscreen")));
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && document.body.classList.contains("song-fullscreen") &&
-      !$("song-dialog").open && !$("decision-dialog").open) setSongFullscreen(false);
+  if (event.key === "Escape" && !event.defaultPrevented && document.body.classList.contains("song-fullscreen") &&
+      !$("song-dialog").open && !$("decision-dialog").open && !$("presentation-dialog").open) setSongFullscreen(false);
 });
 $("delete-song").addEventListener("click", async () => {
   const song = data.songs.find(item => item.id === selectedSong);
@@ -891,14 +1082,16 @@ $("delete-song").addEventListener("click", async () => {
     for (const set of next.sets) set.songIds = set.songIds.filter(id => id !== selectedSong);
   })) showView(readerFromSet ? "set" : "library");
 });
-$("transpose-down").addEventListener("click", () => { if (transpose > -12) transpose--; renderReader(); });
-$("transpose-up").addEventListener("click", () => { if (transpose < 12) transpose++; renderReader(); });
-$("transpose-reset").addEventListener("click", () => { transpose = 0; renderReader(); });
+$("transpose-down").addEventListener("click", () => { if (transpose > -12) transpose--; $("reader-status").textContent = ""; renderReader(); });
+$("transpose-up").addEventListener("click", () => { if (transpose < 12) transpose++; $("reader-status").textContent = ""; renderReader(); });
+$("transpose-reset").addEventListener("click", () => { transpose = 0; $("reader-status").textContent = ""; renderReader(); });
+$("capo-fret").addEventListener("change", event => { capo = Number(event.currentTarget.value); $("reader-status").textContent = ""; renderReader(); });
 $("lyrics-only").addEventListener("change", renderReader);
 $("font-down").addEventListener("click", () => { fontSize = Math.max(12, fontSize - 2); renderReader(); });
 $("font-up").addEventListener("click", () => { fontSize = Math.min(36, fontSize + 2); renderReader(); });
 let textPinch = null;
 document.addEventListener("touchstart", event => {
+  if (scrollFrame !== null && $("song-content").contains(event.target)) stopScrolling();
   if (event.touches.length !== 2) { textPinch = null; return; }
   const [first, second] = event.touches;
   const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
