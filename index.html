@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183c37">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Sing Together">
+  <title>Sing Together – your songbook</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">♫</span><span>Sing Together<small>YOUR SONGBOOK</small></span></div>
+    <p>All your songs. One place.</p>
+    <button class="button primary" id="new-song" type="button">+ Add song</button>
+  </header>
+  <main>
+    <div class="hero">
+      <div><p class="eyebrow">MADE FOR PLAYING TOGETHER</p><h1>Find your harmony <em>together.</em></h1><p>Collect your songs, create setlists, and keep the chords ready whenever you play.</p></div>
+      <div class="hero-art" aria-hidden="true"><span>♪</span><span>♬</span><span>♫</span></div>
+    </div>
+    <nav class="tabs" aria-label="Main menu">
+      <button type="button" class="tab active" data-view="library" aria-current="page">Songbook</button>
+      <button type="button" class="tab" data-view="sets">Setlists</button>
+      <button type="button" class="tab" data-view="find">Find songs</button>
+    </nav>
+    <p id="notice" role="status" aria-live="polite" hidden></p>
+
+    <section id="library-view" class="view">
+      <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>Songbook</h2><p id="library-count">No songs yet</p></div><button class="button secondary" id="import-song" type="button">Import file</button><input id="song-file" type="file" accept=".txt,.cho,.chord,.chords,.chordpro,.chopro,.pro,.pdf,text/plain,application/pdf" hidden></div>
+      <div class="folder-import">
+        <div><strong>Find songs on your device</strong><p id="folder-help">Choose a folder to find supported files, including files in subfolders. Choose it again to find new files.</p></div>
+        <div class="actions">
+          <button class="button secondary" id="choose-folder" type="button">Choose folder</button><input id="folder-files" type="file" webkitdirectory multiple hidden>
+          <button class="button subtle" id="choose-files" type="button">Choose files</button><input id="multiple-files" type="file" accept=".txt,.cho,.chord,.chords,.chordpro,.chopro,.pro,.pdf,text/plain,application/pdf" multiple hidden>
+        </div>
+        <div id="folder-review" hidden>
+          <p id="folder-summary" role="status" aria-live="polite"></p>
+          <details><summary>Review files and select songs</summary><ul id="folder-results"></ul></details>
+          <button id="import-folder" class="button primary" type="button" disabled>Import selected</button>
+        </div>
+      </div>
+      <div class="filters"><label><span>Search your songbook</span><input id="library-search" type="search" placeholder="Search by song, artist, or category"></label><label><span>Category</span><select id="category-filter"><option value="">All categories</option></select></label></div>
+      <div id="song-list" class="song-list"></div>
+      <div class="storage"><div><strong>Keep your songbook safe</strong><p>Stored in this browser. Export a backup to move it to another device.</p></div><div class="actions"><button id="backup" class="button subtle" type="button">Export backup</button><button id="restore" class="button subtle" type="button">Import backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden></div></div>
+      <p id="offline-status" class="small" role="status" aria-live="polite">Offline access requires HTTPS (or localhost) and a supported browser.</p>
+    </section>
+
+    <section id="sets-view" class="view" hidden>
+      <div class="section-heading"><div><p class="eyebrow">READY FOR YOUR NEXT SESSION</p><h2>Setlists</h2><p>Arrange your songs in the order you want to play them.</p></div><button class="button primary" id="new-set" type="button">+ New setlist</button></div>
+      <div id="set-list" class="set-list"></div>
+    </section>
+
+    <section id="find-view" class="view" hidden>
+      <div class="section-heading"><div><p class="eyebrow">DISCOVER SOMETHING NEW</p><h2>Find songs</h2><p>Searches open on your chosen website in a new tab.</p></div></div>
+      <label class="external-search"><span>Song or artist</span><input id="external-query" type="search" placeholder="What would you like to play?"></label>
+      <div class="source-grid">
+        <a id="search-nortabs" class="source" target="_blank" rel="noopener noreferrer" href="https://nortabs.net/"><span class="source-icon">N</span><strong>NorTabs</strong><small>Norwegian songs and chords</small><span class="source-link">Open search ↗</span></a>
+        <a id="search-ultimate" class="source" target="_blank" rel="noopener noreferrer" href="https://www.ultimate-guitar.com/"><span class="source-icon">UG</span><strong>Ultimate Guitar</strong><small>Chords and tablature</small><span class="source-link">Open search ↗</span></a>
+        <a id="search-lovsang" class="source" target="_blank" rel="noopener noreferrer" href="https://www.lovsang.no/"><span class="source-icon">L</span><strong>Lovsang.no</strong><small>Norwegian worship songs and resources</small><span class="source-link">Open search ↗</span></a>
+      </div>
+      <p class="info">Searches use external websites. The app does not fetch content automatically. Add files or links you have the right to use; external pages and PDF files themselves cannot be transposed here.</p>
+    </section>
+
+    <section id="set-view" class="view" hidden>
+      <button class="back" data-action="back-sets" type="button">← All setlists</button>
+      <div class="section-heading"><div><p class="eyebrow">SETLIST</p><h2 id="set-title"></h2><p id="set-count"></p></div><div class="actions"><button id="rename-set" class="button secondary" type="button">Rename</button><button id="delete-set" class="button subtle danger" type="button">Delete setlist</button></div></div>
+      <div class="add-to-set"><label for="add-song-select">Add song</label><div><select id="add-song-select"></select><button id="add-to-set" class="button primary" type="button">Add</button></div></div>
+      <div id="set-songs" class="song-list"></div>
+    </section>
+
+    <section id="reader-view" class="view" hidden>
+      <button class="back" id="reader-back" type="button">← Back</button>
+      <div class="reader-head"><div><p class="eyebrow">SONG VIEW</p><h2 id="reader-title"></h2><p id="reader-artist"></p><div id="reader-categories" class="badges"></div></div><div class="actions"><button id="edit-song" class="button secondary" type="button">Edit</button><button id="delete-song" class="button subtle danger" type="button">Delete</button></div></div>
+      <div class="reader-tools">
+        <div class="tool-group"><span>Transpose</span><div><button id="transpose-down" type="button" aria-label="Transpose down one semitone">−</button><button id="transpose-reset" type="button">Original</button><button id="transpose-up" type="button" aria-label="Transpose up one semitone">+</button></div></div>
+        <div class="tool-group"><span>Text size</span><div><button id="font-down" type="button" aria-label="Decrease text size">A−</button><button id="font-up" type="button" aria-label="Increase text size">A+</button></div></div>
+        <label class="lyrics-switch"><input id="lyrics-only" type="checkbox"> Lyrics only</label>
+      </div>
+      <div id="reader-source"></div>
+      <div id="song-content" class="song-content"></div>
+      <div id="reader-navigation" class="reader-navigation" hidden><button id="previous-song" class="button secondary" type="button">← Previous</button><button id="next-song" class="button secondary" type="button">Next →</button></div>
+    </section>
+  </main>
+  <footer>For music you have the right to use · Data is stored locally in your browser</footer>
+
+  <dialog id="song-dialog">
+    <form id="song-form">
+      <div class="dialog-heading"><div><p class="eyebrow">YOUR SONGBOOK</p><h2 id="song-form-title">Add song</h2></div><button class="icon-button" id="close-song" type="button" aria-label="Close">×</button></div>
+      <div class="form-grid"><label>Title <input id="song-title" maxlength="160" required></label><label>Artist <input id="song-artist" maxlength="160"></label></div>
+      <label>Categories <span class="hint">separate with commas</span><input id="song-categories" placeholder="Worship, singalong, mellow"></label>
+      <label>Original link <span class="hint">optional</span><input id="song-url" type="url" placeholder="https://..."></label>
+      <p id="song-import-warning" class="info" role="status" hidden></p>
+      <label>Chords and lyrics <span class="hint">paste ChordPro or text with chords</span><textarea id="song-text" rows="12" placeholder="[C]Your own lyrics [G]here&#10;&#10;Or place chords on the line above the lyrics"></textarea></label>
+      <p class="small">Use [C] before the lyrics in ChordPro, or put chords on a separate line. You can also save just a link.</p>
+      <div class="song-export">
+        <strong>Create a song file</strong>
+        <p class="small">Paste lyrics above and download a file. ChordPro converts recognized chord lines; check the preview. TXT keeps the text but uses the title and artist above. Downloading does not save the song to your songbook.</p>
+        <details id="chordpro-details"><summary>Preview ChordPro file</summary><pre id="chordpro-preview"></pre></details>
+        <div class="actions"><button type="button" class="button secondary" id="download-chordpro">Download ChordPro</button><button type="button" class="button subtle" id="download-text">Download TXT</button></div>
+      </div>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" id="cancel-song" class="button subtle">Cancel</button><button type="submit" class="button primary">Save song</button></div>
+    </form>
+  </dialog>
+  <dialog id="decision-dialog">
+    <form method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">SING TOGETHER</p><h2 id="decision-title"></h2></div></div>
+      <p id="decision-message" class="small"></p>
+      <label id="decision-label" hidden>Setlist name<input id="decision-input" maxlength="160"></label>
+      <div class="dialog-actions"><button type="submit" value="cancel" class="button subtle" formnovalidate>Cancel</button><button type="submit" value="confirm" id="decision-confirm" class="button primary">Continue</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
