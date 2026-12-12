@@ -9,3 +9,8 @@
 .presentation-actions button{border:1px solid #89958e;background:#28352e;color:#fff;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}
 .presentation-actions button:disabled{opacity:.4}
 .presentation-actions button:focus-visible{outline:3px solid #f4ca98;outline-offset:2px}
+.presentation-blank{background:#000!important}
+.presentation-blank .presentation-slide,.presentation-blank .presentation-actions{visibility:hidden}
+.presentation-black-overlay{position:fixed;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;background:#000;cursor:pointer}
+.presentation-black-overlay:focus-visible{outline:none}
+.presentation-black-overlay[hidden]{display:none}

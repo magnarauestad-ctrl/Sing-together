@@ -55,6 +55,28 @@ function safeUrl(value) {
   }
 }
 
+function spotifyTrackUrl(value) {
+  const text = value.trim();
+  if (!text) return "";
+  const uri = text.match(/^spotify:track:([a-zA-Z0-9]{22})$/);
+  if (uri) return `https://open.spotify.com/track/${uri[1]}`;
+  let url;
+  try {
+    url = new URL(text);
+  } catch (error) {
+    if (error instanceof TypeError) return null;
+    throw error;
+  }
+  if (url.protocol !== "https:" || url.host !== "open.spotify.com" || url.username || url.password) return null;
+  const match = url.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?(?:embed\/)?track\/([a-zA-Z0-9]{22})\/?$/);
+  return match ? `https://open.spotify.com/track/${match[1]}` : null;
+}
+
+function setSpotifySearch(link, title, artist) {
+  const query = [title.trim(), artist.trim()].filter(Boolean).join(" ");
+  link.href = query ? `https://open.spotify.com/search/${encodeURIComponent(query)}` : "https://open.spotify.com/search";
+}
+
 function validData(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.songs) || !Array.isArray(value.sets)) return false;
   if (value.theme !== undefined && !["light", "dark"].includes(value.theme)) return false;
@@ -63,6 +85,7 @@ function validData(value) {
     if (!song || typeof song.id !== "string" || !song.id || ids.has(song.id) ||
         typeof song.title !== "string" || !song.title.trim() || typeof song.artist !== "string" ||
         typeof song.text !== "string" || typeof song.url !== "string" || (!song.text.trim() && !song.url.trim()) || !safeUrl(song.url) ||
+        (song.spotifyUrl !== undefined && (typeof song.spotifyUrl !== "string" || spotifyTrackUrl(song.spotifyUrl) === null)) ||
         !Array.isArray(song.categories) || !song.categories.every(category => typeof category === "string") ||
         (song.favorite !== undefined && typeof song.favorite !== "boolean") ||
         (song.performance !== undefined && (!song.performance || !Number.isInteger(song.performance.transpose) ||
@@ -143,7 +166,11 @@ function emptyMessage(title, text) {
 
 function showView(view) {
   stopScrolling();
-  if (view !== "reader") presentation.stop();
+  if (view !== "reader") {
+    presentation.stop();
+    $("spotify-player").open = false;
+    $("spotify-embed").replaceChildren();
+  }
   if (view !== "reader") setSongFullscreen(false);
   currentView = view;
   document.body.classList.toggle("reading", view === "reader");
@@ -435,6 +462,20 @@ function songCapo(text) {
   return value && /^(?:[0-9]|1[0-2])$/.test(value) ? Number(value) : null;
 }
 
+function renderSpotify(song) {
+  setSpotifySearch($("reader-spotify-search"), song.title, song.artist);
+  const player = $("spotify-player");
+  const track = spotifyTrackUrl(song.spotifyUrl || "");
+  const key = `${song.id}:${track}`;
+  if (player.dataset.song !== key) {
+    player.open = false;
+    $("spotify-embed").replaceChildren();
+    player.dataset.song = key;
+  }
+  player.hidden = !track;
+  if (track) $("spotify-open").href = track;
+}
+
 function renderReader() {
   const song = data.songs.find(item => item.id === selectedSong);
   if (!song) return;
@@ -461,6 +502,7 @@ function renderReader() {
     link.rel = "noopener noreferrer";
     source.append(link);
   }
+  renderSpotify(song);
   if (song.text.trim()) renderSongText(song.text, transpose + (originalCapo ?? 0) - capo);
   else $("song-content").replaceChildren(node("p", "link-only", "This song only has a link. Open the original source to view it. Transpose and lyrics-only mode apply only to content in your songbook."));
   $("transpose-down").disabled ||= !song.text.trim();
@@ -777,6 +819,8 @@ function openSongForm(song = null) {
   $("song-form-title").textContent = song ? "Edit song" : "Add song";
   $("song-title").value = song?.title || "";
   $("song-artist").value = song?.artist || "";
+  $("song-spotify").value = song?.spotifyUrl || "";
+  setSpotifySearch($("song-spotify-search"), $("song-title").value, $("song-artist").value);
   $("song-categories").value = song?.categories.join(", ") || "";
   $("category-preset").value = "";
   $("song-text").value = song?.text || "";
@@ -857,6 +901,7 @@ $("apply-chordpro").addEventListener("click", () => {
   $("form-error").hidden = true;
   $("paste-chordpro").open = false;
   updateChordProPreview();
+  setSpotifySearch($("song-spotify-search"), $("song-title").value, $("song-artist").value);
   $("song-text").focus();
 });
 $("song-text").addEventListener("paste", event => {
@@ -868,9 +913,29 @@ $("song-text").addEventListener("paste", event => {
     }
   }
 });
-for (const id of ["song-title", "song-artist", "song-text"]) {
-  $(id).addEventListener("input", () => { $("form-error").hidden = true; updateChordProPreview(); });
+for (const id of ["song-title", "song-artist", "song-text", "song-spotify"]) {
+  $(id).addEventListener("input", () => {
+    $("form-error").hidden = true;
+    updateChordProPreview();
+    setSpotifySearch($("song-spotify-search"), $("song-title").value, $("song-artist").value);
+  });
 }
+$("spotify-player").addEventListener("toggle", () => {
+  const container = $("spotify-embed");
+  if (!$("spotify-player").open) {
+    container.replaceChildren();
+    return;
+  }
+  const song = data.songs.find(item => item.id === selectedSong);
+  const track = song && spotifyTrackUrl(song.spotifyUrl || "");
+  if (!track || container.firstChild) return;
+  const player = node("iframe");
+  player.title = `Spotify player for ${song.title}`;
+  player.src = track.replace("https://open.spotify.com/track/", "https://open.spotify.com/embed/track/");
+  player.loading = "lazy";
+  player.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+  container.append(player);
+});
 $("chordpro-details").addEventListener("toggle", updateChordProPreview);
 $("download-chordpro").addEventListener("click", () => downloadSongFile(true));
 $("download-text").addEventListener("click", () => downloadSongFile(false));
@@ -879,6 +944,12 @@ $("song-form").addEventListener("submit", event => {
   const title = $("song-title").value.trim();
   const url = data.songs.find(song => song.id === editingSong)?.url || "";
   const text = $("song-text").value.trim();
+  const spotifyUrl = spotifyTrackUrl($("song-spotify").value);
+  if (spotifyUrl === null) {
+    $("form-error").textContent = "Enter a valid Spotify track link or leave the Spotify field empty.";
+    $("form-error").hidden = false;
+    return;
+  }
   if (!title || (!url && !text) || !safeUrl(url)) {
     $("form-error").textContent = "Enter a title and lyrics.";
     $("form-error").hidden = false;
@@ -886,7 +957,7 @@ $("song-form").addEventListener("submit", event => {
   }
   const categories = [...new Set($("song-categories").value.split(",").map(value => value.trim()).filter(Boolean))];
   const previous = data.songs.find(item => item.id === editingSong);
-  const song = { ...previous, id: editingSong || makeId(data.songs), title, artist: $("song-artist").value.trim(), categories, url, text };
+  const song = { ...previous, id: editingSong || makeId(data.songs), title, artist: $("song-artist").value.trim(), categories, url, text, spotifyUrl };
   if (commit(next => {
     const index = next.songs.findIndex(item => item.id === song.id);
     if (index >= 0) next.songs[index] = song;
@@ -913,6 +984,7 @@ $("song-file").addEventListener("change", async event => {
     $("song-title").value = song.title;
     $("song-artist").value = song.artist;
     $("song-text").value = song.text;
+    setSpotifySearch($("song-spotify-search"), $("song-title").value, $("song-artist").value);
     if (song.warning) {
       $("song-import-warning").textContent = song.warning;
       $("song-import-warning").hidden = false;
@@ -998,7 +1070,8 @@ $("set-file").addEventListener("change", async event => {
       const songIds = [];
       for (const song of imported.songs) {
         const existing = next.songs.find(item => !songIds.includes(item.id) && songKey(item) === songKey(song) &&
-          item.url === song.url && JSON.stringify(item.categories) === JSON.stringify(song.categories));
+          item.url === song.url && spotifyTrackUrl(item.spotifyUrl || "") === spotifyTrackUrl(song.spotifyUrl || "") &&
+          JSON.stringify(item.categories) === JSON.stringify(song.categories));
         if (existing) songIds.push(existing.id);
         else {
           const copy = { ...song, id: makeId(next.songs) };

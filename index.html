@@ -86,10 +86,12 @@
       <button class="back" id="reader-back" type="button">← Back</button>
       <div class="reader-head"><div><p class="eyebrow">SONG VIEW</p><h2 id="reader-title"></h2><p id="reader-artist"></p><div id="reader-categories" class="badges"></div></div><div class="actions"><button id="presentation-toggle" class="button primary" type="button" aria-pressed="false">Start presentation</button><button id="favorite-song" class="button secondary" type="button" aria-pressed="false">☆ Favorite</button><button id="reader-theme-toggle" class="button subtle" type="button" aria-pressed="false">Dark mode</button><button id="fullscreen-song" class="button secondary" type="button" aria-pressed="false">Full screen</button><button id="edit-song" class="button secondary" type="button">Edit</button><button id="delete-song" class="button subtle danger" type="button">Delete</button></div></div>
       <div id="presentation-controls" class="presentation-controls" hidden>
-        <div class="actions"><button id="presentation-prev" class="button secondary" type="button">← Previous part</button><button id="presentation-next" class="button secondary" type="button">Next part →</button><button id="presentation-mirror" class="button secondary" type="button">Show lyrics here</button><button id="presentation-window" class="button secondary" type="button">Open second screen</button></div>
+        <div class="actions"><button id="presentation-prev" class="button secondary" type="button">← Previous part</button><button id="presentation-next" class="button secondary" type="button">Next part →</button><button id="presentation-next-song" class="button secondary" type="button">Next song →</button><button id="presentation-black" class="button secondary" type="button" aria-pressed="false">Black screen</button><button id="presentation-mirror" class="button secondary" type="button">Show lyrics here</button><button id="presentation-window" class="button secondary" type="button">Open second screen</button></div>
         <label class="lyrics-switch"><input id="presentation-follow" type="checkbox" checked> Follow song scrolling</label>
         <p id="presentation-status" class="small" role="status" aria-live="polite"></p>
-        <p class="small">Use arrow keys or Page Up / Page Down with a compatible Bluetooth pedal. Screen mirroring shows the same view on both screens.</p>
+        <div class="actions"><button id="pedal-set" class="button secondary" type="button">Set one-button pedal</button><button id="pedal-clear" class="button secondary" type="button" hidden>Disable one-button pedal</button></div>
+        <p id="pedal-status" class="small" role="status" aria-live="polite"></p>
+        <p class="small">Open a song from a setlist to use Next song. Screen mirroring shows the same view on both screens.</p>
       </div>
       <div class="reader-tools">
         <div class="tool-group"><span>Transpose</span><div><button id="transpose-down" type="button" aria-label="Transpose down one semitone">−</button><button id="transpose-reset" type="button">Original</button><button id="transpose-up" type="button" aria-label="Transpose up one semitone">+</button></div></div>
@@ -104,6 +106,15 @@
       <p id="reader-status" class="small" role="status" aria-live="polite"></p>
       <details id="chord-guide"><summary>Guitar chord diagrams</summary><p class="small">Common chord shapes shown below; unsupported chords are listed.</p><div id="chord-diagrams"></div><p id="unsupported-chords" class="small"></p></details>
       <div id="reader-source"></div>
+      <div class="spotify-section">
+        <a id="reader-spotify-search" class="source-address" target="_blank" rel="noopener noreferrer">Find this song on Spotify ↗</a>
+        <details id="spotify-player" hidden>
+          <summary>Listen on Spotify</summary>
+          <p class="small">Playback is provided by Spotify and requires an internet connection.</p>
+          <a id="spotify-open" class="source-address" target="_blank" rel="noopener noreferrer">Open in Spotify ↗</a>
+          <div id="spotify-embed"></div>
+        </details>
+      </div>
       <div id="song-content" class="song-content"></div>
       <div id="reader-navigation" class="reader-navigation" hidden><button id="previous-song" class="button secondary" type="button">← Previous</button><button id="next-song" class="button secondary" type="button">Next →</button></div>
     </section>
@@ -112,13 +123,17 @@
 
   <dialog id="presentation-dialog" aria-label="Lyrics presentation">
     <div class="presentation-slide"><div id="presentation-label"></div><div id="presentation-lyrics" aria-live="polite"></div></div>
-    <div class="presentation-actions"><button id="mirror-prev" type="button">← Previous</button><span id="presentation-count"></span><button id="mirror-next" type="button">Next →</button><button id="mirror-close" type="button">Close</button></div>
+    <div class="presentation-actions"><button id="mirror-prev" type="button">← Previous</button><span id="presentation-count"></span><button id="mirror-next" type="button">Next →</button><button id="mirror-next-song" type="button">Next song →</button><button id="mirror-black" type="button">Black screen</button><button id="mirror-close" type="button">Close</button></div>
+    <button id="mirror-black-overlay" class="presentation-black-overlay" type="button" aria-label="Show lyrics" hidden></button>
   </dialog>
 
   <dialog id="song-dialog">
     <form id="song-form">
       <div class="dialog-heading"><div><p class="eyebrow">YOUR SONGBOOK</p><h2 id="song-form-title">Add song</h2></div><button class="icon-button" id="close-song" type="button" aria-label="Close">×</button></div>
       <div class="form-grid"><label>Title <input id="song-title" maxlength="160" required></label><label>Artist <input id="song-artist" maxlength="160"></label></div>
+      <label>Spotify track link <span class="hint">optional</span><input id="song-spotify" type="text" maxlength="1000" placeholder="https://open.spotify.com/track/..."></label>
+      <a id="song-spotify-search" class="source-address" target="_blank" rel="noopener noreferrer">Search Spotify by title and artist ↗</a>
+      <p class="small">Choose the correct track in Spotify, copy its link, and paste it above. The search opens Spotify in a new tab.</p>
       <label>Categories <span class="hint">separate with commas</span><input id="song-categories" placeholder="Worship, singalong, mellow"></label>
       <label>Add a category
         <select id="category-preset">

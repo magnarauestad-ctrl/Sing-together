@@ -5,6 +5,8 @@ const presentation = (() => {
   const toggle = document.getElementById("presentation-toggle");
   const dialog = document.getElementById("presentation-dialog");
   const status = document.getElementById("presentation-status");
+  const pedalStatus = document.getElementById("pedal-status");
+  const pedalStorageKey = "samspill-presentation-pedal-key";
   let active = false;
   let slides = [];
   let index = 0;
@@ -12,7 +14,26 @@ const presentation = (() => {
   let connectionTimer = null;
   let ignoreScrollUntil = 0;
   let scrollPending = false;
+  let blank = false;
+  let pedalKey = null;
+  let learningPedal = false;
+  let pedalTimer = null;
   const heading = /^\s*\[?\s*(verse|vers|chorus|refrain|refreng|bridge|bro|intro|outro|pre[ -]?chorus|mellomspill)(?:\s+\d+)?\s*\]?\s*:?\s*$/i;
+
+  try {
+    pedalKey = localStorage.getItem(pedalStorageKey);
+  } catch (error) {
+    pedalStatus.textContent = `Could not load pedal settings: ${error.message}`;
+  }
+
+  function showPedalStatus(message) {
+    pedalStatus.textContent = message || (pedalKey
+      ? `One-button pedal: ${pedalKey === " " ? "Space" : pedalKey}. One press goes forward; two quick presses go back.`
+      : "Set a one-button pedal, or use arrow keys or Page Up / Page Down.");
+    document.getElementById("pedal-clear").hidden = !pedalKey;
+  }
+  if (!pedalStatus.textContent) showPedalStatus();
+  else document.getElementById("pedal-clear").hidden = !pedalKey;
 
   function splitLine(text) {
     const result = [];
@@ -68,7 +89,14 @@ const presentation = (() => {
     const song = data.songs.find(item => item.id === selectedSong);
     const slide = slides[index];
     return { type: "slide", title: song?.title || "", label: slide?.label || "Lyrics",
-      lines: slide?.lines || [], index, total: slides.length };
+      lines: slide?.lines || [], index, total: slides.length,
+      nextSong: !!adjacentSong(1), blank, pedalKey };
+  }
+
+  function adjacentSong(step) {
+    const set = readerFromSet && data.sets.find(item => item.id === selectedSet);
+    const position = set ? set.songIds.indexOf(selectedSong) : -1;
+    return position < 0 ? null : set.songIds[position + step] || null;
   }
 
   function render() {
@@ -80,6 +108,13 @@ const presentation = (() => {
     document.getElementById("presentation-next").disabled = index === slides.length - 1;
     document.getElementById("mirror-prev").disabled = index === 0;
     document.getElementById("mirror-next").disabled = index === slides.length - 1;
+    document.getElementById("presentation-next-song").disabled = !adjacentSong(1);
+    document.getElementById("mirror-next-song").disabled = !adjacentSong(1);
+    const blackButton = document.getElementById("presentation-black");
+    blackButton.textContent = blank ? "Show lyrics" : "Black screen";
+    blackButton.setAttribute("aria-pressed", String(blank));
+    dialog.classList.toggle("presentation-blank", blank);
+    document.getElementById("mirror-black-overlay").hidden = !blank;
     document.getElementById("presentation-label").textContent = slide.label || "Lyrics";
     document.getElementById("presentation-lyrics").textContent = slide.lines.join("\n");
     document.getElementById("presentation-count").textContent = `${index + 1} / ${slides.length}`;
@@ -98,9 +133,52 @@ const presentation = (() => {
     render();
   }
 
+  function cancelPedal() {
+    clearTimeout(pedalTimer);
+    pedalTimer = null;
+  }
+
+  function goSong(step, lastPart = false) {
+    const song = adjacentSong(step);
+    if (!song) return;
+    cancelPedal();
+    openSong(song, true);
+    if (lastPart && active) select(slides.length - 1, !dialog.open);
+  }
+
+  function pedalPress() {
+    if (pedalTimer !== null) {
+      cancelPedal();
+      if (index > 0) select(index - 1, !dialog.open);
+      else goSong(-1, true);
+    } else {
+      pedalTimer = setTimeout(() => {
+        pedalTimer = null;
+        if (!active) return;
+        if (index < slides.length - 1) select(index + 1, !dialog.open);
+        else goSong(1);
+      }, 450);
+    }
+  }
+
+  function setBlank(value) {
+    cancelPedal();
+    blank = value;
+    render();
+    if (dialog.open) {
+      (blank ? document.getElementById("mirror-black-overlay") : document.getElementById("mirror-black")).focus();
+    }
+  }
+
   function stop() {
+    cancelPedal();
+    if (learningPedal) showPedalStatus();
+    learningPedal = false;
+    blank = false;
     active = false;
     if (dialog.open) dialog.close();
+    dialog.classList.remove("presentation-blank");
+    document.getElementById("mirror-black-overlay").hidden = true;
     if (channel) {
       channel.postMessage({ type: "stop" });
       channel.close();
@@ -119,9 +197,7 @@ const presentation = (() => {
     if (!active) return;
     slides = readSlides();
     if (!slides.length) {
-      stop();
-      document.getElementById("reader-status").textContent = "No lyrics available for presentation.";
-      return;
+      slides = [{ label: "Lyrics unavailable", lines: ["No lyrics available for this song."], elements: [] }];
     }
     index = Math.min(index, slides.length - 1);
     render();
@@ -133,7 +209,7 @@ const presentation = (() => {
     const threshold = viewport.top + viewport.height * 0.35;
     let candidate = 0;
     slides.forEach((slide, i) => {
-      if (slide.elements[0] !== slides[i - 1]?.elements[0] &&
+      if (slide.elements[0] && slide.elements[0] !== slides[i - 1]?.elements[0] &&
           slide.elements[0].getBoundingClientRect().top <= threshold) candidate = i;
     });
     return candidate;
@@ -170,8 +246,11 @@ const presentation = (() => {
         clearTimeout(connectionTimer);
         channel.postMessage(message());
         status.textContent = "Second screen connected. Move the window to the display.";
-      } else if (event.data.type === "previous") select(index - 1, true);
-      else if (event.data.type === "next") select(index + 1, true);
+      } else if (event.data.type === "previous") { cancelPedal(); select(index - 1, true); }
+      else if (event.data.type === "next") { cancelPedal(); select(index + 1, true); }
+      else if (event.data.type === "next-song") goSong(1);
+      else if (event.data.type === "toggle-blank") setBlank(!blank);
+      else if (event.data.type === "pedal" && pedalKey && event.data.key === pedalKey) pedalPress();
       else if (event.data.type === "closed") status.textContent = "Second screen closed.";
     };
     const url = new URL("presentation.html", document.baseURI);
@@ -190,10 +269,33 @@ const presentation = (() => {
   }
 
   toggle.addEventListener("click", () => active ? stop() : start());
-  document.getElementById("presentation-prev").addEventListener("click", () => select(index - 1, true));
-  document.getElementById("presentation-next").addEventListener("click", () => select(index + 1, true));
-  document.getElementById("mirror-prev").addEventListener("click", () => select(index - 1, false));
-  document.getElementById("mirror-next").addEventListener("click", () => select(index + 1, false));
+  document.getElementById("presentation-prev").addEventListener("click", () => { cancelPedal(); select(index - 1, true); });
+  document.getElementById("presentation-next").addEventListener("click", () => { cancelPedal(); select(index + 1, true); });
+  document.getElementById("mirror-prev").addEventListener("click", () => { cancelPedal(); select(index - 1, false); });
+  document.getElementById("mirror-next").addEventListener("click", () => { cancelPedal(); select(index + 1, false); });
+  for (const id of ["presentation-next-song", "mirror-next-song"]) {
+    document.getElementById(id).addEventListener("click", () => goSong(1));
+  }
+  for (const id of ["presentation-black", "mirror-black", "mirror-black-overlay"]) {
+    document.getElementById(id).addEventListener("click", () => setBlank(!blank));
+  }
+  document.getElementById("pedal-set").addEventListener("click", () => {
+    cancelPedal();
+    learningPedal = true;
+    showPedalStatus("Press your pedal once now. Press Escape to cancel.");
+  });
+  document.getElementById("pedal-clear").addEventListener("click", () => {
+    cancelPedal();
+    learningPedal = false;
+    pedalKey = null;
+    try {
+      localStorage.removeItem(pedalStorageKey);
+      showPedalStatus();
+    } catch (error) {
+      showPedalStatus(`Pedal disabled for this session, but could not save the setting: ${error.message}`);
+    }
+    render();
+  });
   document.getElementById("mirror-close").addEventListener("click", () => dialog.close());
   document.getElementById("presentation-mirror").addEventListener("click", () => {
     stopScrolling();
@@ -202,17 +304,43 @@ const presentation = (() => {
   });
   document.getElementById("presentation-window").addEventListener("click", openSecondScreen);
   document.addEventListener("keydown", event => {
+    if (learningPedal && active) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (event.key === "Escape") {
+        learningPedal = false;
+        showPedalStatus();
+      } else if (!event.ctrlKey && !event.altKey && !event.metaKey &&
+          !["Tab", "Shift", "Control", "Alt", "Meta", "Unidentified", "Dead"].includes(event.key)) {
+        pedalKey = event.key;
+        learningPedal = false;
+        try {
+          localStorage.setItem(pedalStorageKey, pedalKey);
+          showPedalStatus();
+        } catch (error) {
+          showPedalStatus(`Pedal set for this session, but could not save the setting: ${error.message}`);
+        }
+        render();
+      } else showPedalStatus("This key cannot be used. Press the pedal again or Escape to cancel.");
+      return;
+    }
     if (event.key === "Escape" && dialog.open) {
       event.preventDefault();
       dialog.close();
       return;
     }
-    if (!active || event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
+    if (!active || event.altKey || event.ctrlKey || event.metaKey ||
         document.getElementById("song-dialog").open || document.getElementById("decision-dialog").open ||
         (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]"))) return;
+    if (pedalKey && event.key === pedalKey) {
+      event.preventDefault();
+      if (!event.repeat) pedalPress();
+      return;
+    }
+    if (event.repeat) return;
     const step = ["ArrowRight", "ArrowDown", "PageDown"].includes(event.key) ? 1 :
       ["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key) ? -1 : 0;
-    if (step) { event.preventDefault(); select(index + step, !dialog.open); }
+    if (step) { event.preventDefault(); cancelPedal(); select(index + step, !dialog.open); }
   });
   const onScroll = () => {
     if (!active || !document.getElementById("presentation-follow").checked || dialog.open ||
@@ -231,5 +359,5 @@ const presentation = (() => {
   });
   document.getElementById("reader-view").addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("pagehide", stop);
-  return { refresh, stop, newSong: () => { index = 0; } };
+  return { refresh, stop, newSong: () => { cancelPedal(); index = 0; } };
 })();
