@@ -19,6 +19,9 @@ let folderScan = 0;
 let scrollFrame = null;
 let lastScrollTime = null;
 let scrollPosition = 0;
+let viewHistory = [{ view: "library", songId: null, setId: null, fromSet: false }];
+let viewHistoryIndex = 0;
+let restoringView = false;
 const songFilePattern = /\.(txt|cho|chord|chords|chordpro|chopro|pro|pdf)$/i;
 
 function notice(message, error = false) {
@@ -164,6 +167,65 @@ function emptyMessage(title, text) {
   return result;
 }
 
+function viewLocation(view) {
+  const fromSet = view === "reader" && readerFromSet;
+  return { view, songId: view === "reader" ? selectedSong : null,
+    setId: view === "set" || fromSet ? selectedSet : null, fromSet };
+}
+
+function sameLocation(first, second) {
+  return first.view === second.view && first.songId === second.songId &&
+    first.setId === second.setId && first.fromSet === second.fromSet;
+}
+
+function recordView(view) {
+  if (restoringView) return;
+  const next = viewLocation(view);
+  const current = viewHistory[viewHistoryIndex];
+  if (sameLocation(current, next)) return;
+  if (current.view === "reader" && next.view === "reader" &&
+      current.fromSet === next.fromSet && current.setId === next.setId) {
+    viewHistory[viewHistoryIndex] = next;
+    viewHistory.length = viewHistoryIndex + 1;
+  } else if (viewHistoryIndex > 0 && sameLocation(viewHistory[viewHistoryIndex - 1], next)) {
+    viewHistoryIndex--;
+  } else if (viewHistoryIndex + 1 < viewHistory.length && sameLocation(viewHistory[viewHistoryIndex + 1], next)) {
+    viewHistoryIndex++;
+  } else {
+    viewHistory = viewHistory.slice(0, viewHistoryIndex + 1);
+    viewHistory.push(next);
+    if (viewHistory.length > 60) viewHistory.shift();
+    viewHistoryIndex = viewHistory.length - 1;
+  }
+}
+
+function historyDestination(step) {
+  for (let i = viewHistoryIndex + step; i >= 0 && i < viewHistory.length; i += step) {
+    const entry = viewHistory[i];
+    const set = entry.setId && data.sets.find(item => item.id === entry.setId);
+    if (entry.view === "set" && !set) continue;
+    if (entry.view === "reader" && (!data.songs.some(song => song.id === entry.songId) ||
+        (entry.fromSet && (!set || !set.songIds.includes(entry.songId))))) continue;
+    return i;
+  }
+  return -1;
+}
+
+function moveViewHistory(step) {
+  const destination = historyDestination(step);
+  if (destination < 0) return;
+  viewHistoryIndex = destination;
+  const entry = viewHistory[destination];
+  restoringView = true;
+  try {
+    if (entry.setId) selectedSet = entry.setId;
+    if (entry.view === "reader") openSong(entry.songId, entry.fromSet);
+    else showView(entry.view);
+  } finally {
+    restoringView = false;
+  }
+}
+
 function showView(view) {
   stopScrolling();
   if (view !== "reader") {
@@ -172,6 +234,7 @@ function showView(view) {
   }
   if (view !== "reader") setSongFullscreen(false);
   currentView = view;
+  recordView(view);
   document.body.classList.toggle("reading", view === "reader");
   for (const id of ["library", "sets", "find", "set", "reader"]) {
     $(`${id}-view`).hidden = id !== view;
@@ -1185,13 +1248,107 @@ for (const name of ["touchend", "touchcancel"]) {
 for (const name of ["gesturestart", "gesturechange"]) {
   document.addEventListener(name, event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
 }
+function adjacentSong(step) {
+  const set = data.sets.find(item => item.id === selectedSet);
+  const index = set?.songIds.indexOf(selectedSong) ?? -1;
+  return index < 0 ? null : set.songIds[index + step];
+}
+
 for (const [id, step] of [["previous-song", -1], ["next-song", 1]]) {
   $(id).addEventListener("click", () => {
-    const set = data.sets.find(item => item.id === selectedSet);
-    const next = set?.songIds[set.songIds.indexOf(selectedSong) + step];
+    const next = adjacentSong(step);
     if (next) openSong(next, true);
   });
 }
+
+function gestureTarget(target, x = null) {
+  if (!(target instanceof Element) || document.querySelector("dialog[open]") ||
+      target.closest("input, textarea, select, a, iframe, summary, [contenteditable]:not([contenteditable='false']), button:not(.song-open)")) return null;
+  if (x !== null && (x < 20 || x > window.innerWidth - 20)) return null;
+  const edge = x !== null && (x <= 64 || x >= window.innerWidth - 64);
+  if (!edge && currentView === "reader" && readerFromSet && $("song-content").contains(target)) return "song";
+  return "history";
+}
+
+function horizontalScrollAvailable(target, direction) {
+  for (let element = target; element instanceof Element; element = element.parentElement) {
+    const overflow = getComputedStyle(element).overflowX;
+    if (!["auto", "scroll"].includes(overflow) || element.scrollWidth <= element.clientWidth + 1) continue;
+    if (direction > 0 ? element.scrollLeft < element.scrollWidth - element.clientWidth - 1 : element.scrollLeft > 0) return true;
+  }
+  return false;
+}
+
+function canGestureNavigate(kind, direction) {
+  return kind === "song" ? !!adjacentSong(direction) : historyDestination(direction) >= 0;
+}
+
+function gestureNavigate(kind, direction) {
+  if (kind === "song") {
+    const next = adjacentSong(direction);
+    if (next) openSong(next, true);
+  } else moveViewHistory(direction);
+}
+
+let swipe = null;
+document.addEventListener("touchstart", event => {
+  if (event.touches.length !== 1) { swipe = null; return; }
+  const touch = event.touches[0];
+  const kind = gestureTarget(event.target, touch.clientX);
+  swipe = kind ? { kind, target: event.target, x: touch.clientX, y: touch.clientY, dx: 0, dy: 0 } : null;
+}, { passive: true });
+document.addEventListener("touchmove", event => {
+  if (!swipe || event.touches.length !== 1) { swipe = null; return; }
+  const touch = event.touches[0];
+  swipe.dx = touch.clientX - swipe.x;
+  swipe.dy = touch.clientY - swipe.y;
+  const dx = Math.abs(swipe.dx);
+  const dy = Math.abs(swipe.dy);
+  if (dy > 15 && dy > dx) { swipe = null; return; }
+  const direction = swipe.dx < 0 ? 1 : -1;
+  if (dx > 15 && dx > dy * 1.5) {
+    if (horizontalScrollAvailable(swipe.target, direction)) { swipe = null; return; }
+    if (canGestureNavigate(swipe.kind, direction) && event.cancelable) event.preventDefault();
+  }
+}, { passive: false });
+document.addEventListener("touchend", event => {
+  if (!swipe || event.touches.length) { swipe = null; return; }
+  const { kind, target, dx, dy } = swipe;
+  swipe = null;
+  const direction = dx < 0 ? 1 : -1;
+  if (Math.abs(dx) < 70 || Math.abs(dx) <= Math.abs(dy) * 1.5 ||
+      !canGestureNavigate(kind, direction) || horizontalScrollAvailable(target, direction)) return;
+  if (event.cancelable) event.preventDefault();
+  gestureNavigate(kind, direction);
+}, { passive: false });
+document.addEventListener("touchcancel", () => { swipe = null; }, { passive: true });
+
+let wheelGesture = null;
+let wheelIdle = null;
+document.addEventListener("wheel", event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+  const kind = gestureTarget(event.target);
+  const direction = event.deltaX > 0 ? 1 : -1;
+  if (wheelGesture?.completed) {
+    clearTimeout(wheelIdle);
+    wheelIdle = setTimeout(() => { wheelGesture = null; }, 250);
+    if (kind && !horizontalScrollAvailable(event.target, direction) && event.cancelable) event.preventDefault();
+    return;
+  }
+  if (!kind || horizontalScrollAvailable(event.target, direction) || !canGestureNavigate(kind, direction)) return;
+  if (event.cancelable) event.preventDefault();
+  clearTimeout(wheelIdle);
+  wheelIdle = setTimeout(() => { wheelGesture = null; }, 250);
+  if (!wheelGesture || wheelGesture.kind !== kind || wheelGesture.direction !== direction) {
+    wheelGesture = { kind, direction, distance: 0, completed: false };
+  }
+  if (wheelGesture.completed) return;
+  wheelGesture.distance += Math.abs(event.deltaX) * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerWidth : 1);
+  if (wheelGesture.distance >= 90) {
+    wheelGesture.completed = true;
+    gestureNavigate(kind, direction);
+  }
+}, { passive: false });
 
 $("external-query").addEventListener("input", event => {
   const query = event.currentTarget.value.trim();
@@ -1224,6 +1381,8 @@ $("backup-file").addEventListener("change", async event => {
     storageReady = true;
     selectedSet = null;
     selectedSong = null;
+    viewHistory = [viewLocation("library")];
+    viewHistoryIndex = 0;
     showView("library");
     notice("The backup has been imported.");
   } catch (error) {

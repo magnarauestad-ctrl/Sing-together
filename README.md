@@ -62,6 +62,8 @@ Choose a **Capo fret** in the song view to change the displayed chord shapes whi
 
 Pinch on the song text to adjust its size, or use the A− and A+ buttons. Pinch-to-zoom on the rest of the app is disabled, which also limits browser zoom for other interface elements.
 
+On a phone, swipe right to go back and left to go forward through views you have visited. In a song opened from a setlist, swipe across the song text to move to the previous or next song instead; start near a screen edge (but not at the very edge) to navigate views. On a Mac trackpad, use a horizontal two-finger scroll over the song text to change songs, or elsewhere to navigate views. The browser does not reliably distinguish a trackpad from a horizontal mouse wheel, and its own edge gestures may take precedence. Horizontal scrolling in overflowing content is preserved, and gestures do not work inside the Spotify player or dialogs. The back and song navigation buttons remain available.
+
 ## Playing and sharing
 
 Mark songs with the star and choose **Favorites only** to find them quickly. The **Dark mode** button switches the display; the preference is saved with the songbook. Favorites, saved capo and transpose, and the theme are included in backups.
