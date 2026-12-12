@@ -1,7 +1,7 @@
 "use strict";
 
 const cachePrefix = `samspill-shell:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}v13`;
+const cacheName = `${cachePrefix}v14`;
 const shellFiles = [
   "./",
   "./index.html",

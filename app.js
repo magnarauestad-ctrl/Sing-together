@@ -168,7 +168,6 @@ function showView(view) {
   stopScrolling();
   if (view !== "reader") {
     presentation.stop();
-    $("spotify-player").open = false;
     $("spotify-embed").replaceChildren();
   }
   if (view !== "reader") setSongFullscreen(false);
@@ -468,12 +467,23 @@ function renderSpotify(song) {
   const track = spotifyTrackUrl(song.spotifyUrl || "");
   const key = `${song.id}:${track}`;
   if (player.dataset.song !== key) {
-    player.open = false;
     $("spotify-embed").replaceChildren();
     player.dataset.song = key;
   }
   player.hidden = !track;
-  if (track) $("spotify-open").href = track;
+  if (track) {
+    $("spotify-open").href = track;
+    const existingFrame = $("spotify-embed").querySelector("iframe");
+    if (existingFrame) existingFrame.title = `Spotify player for ${song.title}`;
+    else {
+      const frame = node("iframe");
+      frame.title = `Spotify player for ${song.title}`;
+      frame.src = track.replace("https://open.spotify.com/track/", "https://open.spotify.com/embed/track/");
+      frame.loading = "lazy";
+      frame.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+      $("spotify-embed").append(frame);
+    }
+  }
 }
 
 function renderReader() {
@@ -920,22 +930,6 @@ for (const id of ["song-title", "song-artist", "song-text", "song-spotify"]) {
     setSpotifySearch($("song-spotify-search"), $("song-title").value, $("song-artist").value);
   });
 }
-$("spotify-player").addEventListener("toggle", () => {
-  const container = $("spotify-embed");
-  if (!$("spotify-player").open) {
-    container.replaceChildren();
-    return;
-  }
-  const song = data.songs.find(item => item.id === selectedSong);
-  const track = song && spotifyTrackUrl(song.spotifyUrl || "");
-  if (!track || container.firstChild) return;
-  const player = node("iframe");
-  player.title = `Spotify player for ${song.title}`;
-  player.src = track.replace("https://open.spotify.com/track/", "https://open.spotify.com/embed/track/");
-  player.loading = "lazy";
-  player.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
-  container.append(player);
-});
 $("chordpro-details").addEventListener("toggle", updateChordProPreview);
 $("download-chordpro").addEventListener("click", () => downloadSongFile(true));
 $("download-text").addEventListener("click", () => downloadSongFile(false));
