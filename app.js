@@ -897,6 +897,34 @@ $("transpose-reset").addEventListener("click", () => { transpose = 0; renderRead
 $("lyrics-only").addEventListener("change", renderReader);
 $("font-down").addEventListener("click", () => { fontSize = Math.max(12, fontSize - 2); renderReader(); });
 $("font-up").addEventListener("click", () => { fontSize = Math.min(36, fontSize + 2); renderReader(); });
+let textPinch = null;
+document.addEventListener("touchstart", event => {
+  if (event.touches.length !== 2) { textPinch = null; return; }
+  const [first, second] = event.touches;
+  const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+  if (currentView === "reader" && !$("song-dialog").open && !$("decision-dialog").open &&
+      $("song-content").contains(first.target) && $("song-content").contains(second.target) && distance > 0) {
+    textPinch = { first: first.identifier, second: second.identifier, distance, fontSize };
+  } else textPinch = null;
+}, { passive: true });
+document.addEventListener("touchmove", event => {
+  if (event.touches.length < 2) return;
+  if (event.cancelable) event.preventDefault();
+  if (!textPinch || event.touches.length !== 2) return;
+  const touches = Array.from(event.touches);
+  const first = touches.find(touch => touch.identifier === textPinch.first);
+  const second = touches.find(touch => touch.identifier === textPinch.second);
+  if (!first || !second) return;
+  const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+  fontSize = Math.max(12, Math.min(36, Math.round(textPinch.fontSize * distance / textPinch.distance)));
+  $("song-content").style.fontSize = `${fontSize}px`;
+}, { passive: false });
+for (const name of ["touchend", "touchcancel"]) {
+  document.addEventListener(name, () => { textPinch = null; }, { passive: true });
+}
+for (const name of ["gesturestart", "gesturechange"]) {
+  document.addEventListener(name, event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
+}
 for (const [id, step] of [["previous-song", -1], ["next-song", 1]]) {
   $(id).addEventListener("click", () => {
     const set = data.sets.find(item => item.id === selectedSet);

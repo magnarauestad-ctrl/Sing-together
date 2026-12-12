@@ -54,6 +54,8 @@ You can also use plain text with chords on separate lines above the lyrics. The 
 
 When viewing a song, choose **Full screen** for a distraction-free view that fills the app, including on iPhone. Choose **Exit full screen** or go back to leave it. Long lines wrap to the available width; check the placement of chords and tablature with unusual formatting.
 
+Pinch on the song text to adjust its size, or use the A− and A+ buttons. Pinch-to-zoom on the rest of the app is disabled, which also limits browser zoom for other interface elements.
+
 ## Search and rights
 
 Search opens NorTabs, Ultimate Guitar, or Lovsang.no in a new tab; the search term is sent to the chosen website. The app does not search or download content from these sites. Previously saved external links open at their source and cannot be transposed in the app. Use only files and lyrics you have the right to use, and respect website terms and any licenses.
