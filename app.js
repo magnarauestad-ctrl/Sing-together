@@ -724,6 +724,29 @@ function pdfPageText(items, viewport, library) {
   return result.join("\n");
 }
 
+function pdfSongDetails(fileName, text) {
+  const name = fileName.replace(/\.pdf$/i, "").trim();
+  const parts = name.split(/\s+[-–—]\s+/);
+  if (parts.length > 1 && /^(?:guitar\s+)?chords?$/i.test(parts[parts.length - 1])) parts.pop();
+  let title = name;
+  let artist = "";
+  if (parts.length === 2 && parts.every(part => part.trim())) {
+    [artist, title] = parts.map(part => part.trim());
+  } else if (parts.length === 1 && parts[0].trim()) {
+    title = parts[0].trim();
+  }
+
+  const labels = {};
+  const lines = text.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean).slice(0, 8);
+  for (const line of lines) {
+    const match = line.match(/^(title|tittel|artist|by|av)\s*:\s*(\S.{0,159})$/i);
+    if (!match) continue;
+    const field = /^(title|tittel)$/i.test(match[1]) ? "title" : "artist";
+    if (!labels[field]) labels[field] = match[2].trim();
+  }
+  return { title: labels.title || title, artist: labels.artist || artist };
+}
+
 async function readPdfFile(file) {
   if (file.size > 20_000_000) throw new Error("The PDF is too large. Choose a file under 20 MB.");
   const library = await loadPdfLibrary();
@@ -748,8 +771,9 @@ async function readPdfFile(file) {
       page.cleanup();
     }
     if (!pages.length) throw new Error("The PDF contains no extractable text. Scanned files are not supported.");
-    const warning = `Check the text and chord placement. Only the text is imported, not the PDF file itself.${emptyPages ? ` ${emptyPages} of ${pdf.numPages} pages contained no text.` : ""}`;
-    return { title: file.name.replace(/\.pdf$/i, "").trim(), artist: "", text: pages.join("\n\n"), warning };
+    const text = pages.join("\n\n");
+    const warning = `Check the title, artist, text and chord placement. Only the text is imported, not the PDF file itself.${emptyPages ? ` ${emptyPages} of ${pdf.numPages} pages contained no text.` : ""}`;
+    return { ...pdfSongDetails(file.name, text), text, warning };
   } catch (error) {
     if (error.name === "PasswordException") throw new Error("The PDF is password-protected. Unlock it before importing.");
     if (error.name === "InvalidPDFException") throw new Error("The PDF is invalid or damaged.");
