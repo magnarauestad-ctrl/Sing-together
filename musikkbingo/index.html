@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Musikkbingo</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">♫</span><span>Musikkbingo</span></div>
+    <span class="top-note">Lag en spilleliste. Lag bingo. Spill sammen.</span>
+  </header>
+  <div id="print-warning">Ingen oppdaterte bingoark er klare. Gå tilbake og trykk «Lag bingoark» før utskrift.</div>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">MUSIKK + GODE VENNER</p>
+      <h1>Gjør spillelisten til <em>en bingo­kveld.</em></h1>
+      <p>Lag ulike bingoark på et øyeblikk. Importer spillelisten din, tilpass oppsettet og skriv ut.</p>
+    </section>
+    <div class="workspace">
+      <section class="panel setup" aria-labelledby="setup-title">
+        <div class="section-title"><span class="step">01</span><div><h2 id="setup-title">Velg musikk</h2><p>Importer en spilleliste eller lim inn sanger.</p></div></div>
+        <details class="help">
+          <summary>Slik henter du spillelisten fra Spotify</summary>
+          <p><strong>Raskere med Exportify:</strong></p>
+          <ol>
+            <li>Åpne <a href="https://exportify.app/" target="_blank" rel="noopener noreferrer">Exportify</a>, velg «Get Started» og logg inn hos Spotify.</li>
+            <li>Kontroller og godkjenn tilgangene hvis du ønsker det. Velg engelsk språk i Exportify.</li>
+            <li>Trykk «Export» ved spillelisten og importer den nedlastede CSV-filen her.</li>
+          </ol>
+          <p>Exportify er en tredjepart og får lesetilgang til spillelister og bibliotek. Du kan senere <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">fjerne tilgangen hos Spotify</a>.</p>
+          <p><strong>Alternativ: Spotifys kontodata</strong></p>
+          <ol>
+            <li>Åpne <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">personverninnstillingene hos Spotify</a> og be om <strong>kontodata</strong>.</li>
+            <li>Når dataene er klare, last ned og pakk ut ZIP-filen. Det kan ta tid å få dataene.</li>
+            <li>Velg filen <strong>Playlist1.json</strong> under. Har du flere slike filer, kan du velge dem samtidig.</li>
+          </ol>
+          <p>Spotify-lenker alene kan ikke importeres her. Du kan også skrive eller lime inn sangtitler manuelt.</p>
+        </details>
+        <p class="exportify-link">Trenger du en spillelistefil? <a href="https://exportify.app/" target="_blank" rel="noopener noreferrer">Åpne Exportify ↗</a> <span class="hint">(ekstern tjeneste)</span></p>
+        <label class="file-label" for="playlist-file">↑ &nbsp;Importer spillelistefil</label>
+        <input id="playlist-file" type="file" accept=".json,.csv,application/json,text/csv" multiple>
+        <p class="small">Importer CSV fra Exportify eller JSON fra Spotify. Bare første artist beholdes. Filene behandles lokalt i nettleseren.</p>
+        <div id="playlist-picker" hidden>
+          <label for="playlist-select">Velg spilleliste</label>
+          <select id="playlist-select"></select>
+          <button type="button" class="secondary" id="use-playlist">Bruk denne spillelisten</button>
+        </div>
+        <label for="songs">Sanger <span class="hint">én per linje</span></label>
+        <textarea id="songs" rows="9" placeholder="Sangtittel – artist&#10;En annen sang – en annen artist"></textarea>
+        <div class="counter"><span id="song-count">0 unike sanger</span><span>Du kan redigere listen selv</span></div>
+        <label class="shorten-option" for="shorten-titles"><input id="shorten-titles" type="checkbox" checked> Forkort lange sangtitler på bingoarkene</label>
+        <p class="small">Fjerner kjente utgivelsesdetaljer som «Remastered». Svært lange oppføringer kan også avkortes med «…»; sjekk at de er gjenkjennelige. Den opprinnelige sanglisten endres ikke.</p>
+        <label class="shorten-option" for="spread-finish"><input id="spread-finish" type="checkbox" checked> Spre full-brett-vinnerne utover spillelisten</label>
+        <p class="small">Fordelingen forutsetter at sangene spilles i samme rekkefølge som listen. Slå av Shuffle i Spotify. Flere ark enn mulige sluttpunkt kan fortsatt gi samtidige vinnere. Hvis dere bruker Shuffle, fjern haken.</p>
+        <p id="shorten-report" class="small" role="status" hidden></p>
+        <details id="shorten-details" class="help" hidden><summary>Se forkortede sangtitler</summary><ul id="shorten-changes"></ul></details>
+        <div class="divider"></div>
+        <div class="section-title"><span class="step">02</span><div><h2>Tilpass arkene</h2><p>Velg størrelse og antall før du genererer.</p></div></div>
+        <label for="card-title">Tittel på bingoarket</label>
+        <input id="card-title" type="text" value="Musikkbingo" maxlength="60">
+        <div class="field-row">
+          <div><label for="grid-size">Rutenett</label><select id="grid-size"><option value="3">3 × 3</option><option value="4">4 × 4</option><option value="5" selected>5 × 5</option></select></div>
+          <div><label for="card-count">Antall ark</label><input id="card-count" type="number" value="6" min="1" max="100" step="1"></div>
+        </div>
+        <p class="recommendation">Tips: Til 5 × 5 anbefales omtrent <strong>50–60 ulike sanger</strong> per runde. Flere sanger gir større variasjon, men kan gjøre spillet lengre.</p>
+        <p class="small">3 × 3 og 5 × 5 har en fri rute i midten. På 4 × 4 inneholder alle rutene sanger. Hvert ark får en egen tilfeldig rekkefølge.</p>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+        <button type="button" class="primary" id="generate">Lag bingoark <span aria-hidden="true">→</span></button>
+      </section>
+      <section class="panel preview" aria-labelledby="preview-title">
+        <div class="preview-header"><div class="section-title"><span class="step">03</span><div><h2 id="preview-title">Dine bingoark</h2><p id="preview-description">Her kommer forhåndsvisningen.</p></div></div>
+          <button type="button" class="secondary print-button" id="print" disabled>Skriv ut / lagre PDF</button>
+        </div>
+        <div class="preview-body">
+          <div id="empty" class="empty"><div class="empty-icon" aria-hidden="true">♬</div><h3>Klar for første runde?</h3><p>Legg til sanger og trykk «Lag bingoark» for å se dem her.</p></div>
+          <div id="cards" class="cards"></div>
+        </div>
+        <p class="small preview-foot">Én side per ark · A4 · Minst 9 pkt tekst ved utskrift · Velg «Lagre som PDF» i utskriftsdialogen</p>
+      </section>
+    </div>
+    <footer>Musikkbingo spiller ikke av musikk. Start spillelisten separat i Spotify eller en annen spiller.</footer>
+  </main>
+</body>
+</html>

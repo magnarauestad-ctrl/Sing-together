@@ -2,6 +2,10 @@
 
 A local songbook for phones and computers. Add your own songs, organize them into categories, and create setlists. Songs and setlists are stored in the browser on each device.
 
+## Music bingo
+
+The separate music bingo app is available at [magnarauestad-ctrl.github.io/Sing-together/musikkbingo/](https://magnarauestad-ctrl.github.io/Sing-together/musikkbingo/). It runs in the browser; imported playlists are not uploaded or saved in this repository.
+
 ## Open the app
 
 On a Mac, you can double-click `index.html`. To open it on a phone:
